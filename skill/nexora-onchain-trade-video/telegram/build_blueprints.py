@@ -5,7 +5,8 @@
 Writes intake.json, sender.json, set_commands.json next to this file.
 - intake:       Telegram Watch Updates → parse /wallet <dexscreener link> <wallet> → queue a job in the data store → reply.
 - sender:       on-demand: send the PnL photo + caption and a text message to a chat (used by the worker to report results).
-- set_commands: on-demand: registers /wallet, /status, /help in the bot's command menu (setMyCommands).
+- set_commands: on-demand: registers /wallet, /status, /help in the bot's command menu (setMyCommands)
+                and sends the owner the persistent /wallet button keyboard.
 Only the owner may queue jobs: the first chat that sends /start claims the bot (record "owner" in the data store).
 """
 import json, os, sys
@@ -30,11 +31,18 @@ IS_WALLET = c(TEXT, 'text:startwith:ci', '/wallet')
 NOT_CMD = c(TEXT, 'text:notstartwith', '/')
 HAS_BOTH = [c(PAIR, 'exist'), c(WALLET, 'exist')]
 
-def reply(mid, text, flt=None, preview=False):
+# Persistent reply keyboard shown under the owner's chat: tapping a button sends its text as a message.
+KEYBOARD = json.dumps({'keyboard': [[{'text': '/wallet'}], [{'text': '/status'}, {'text': '/help'}]],
+                       'resize_keyboard': True, 'is_persistent': True,
+                       'input_field_placeholder': 'Bấm /wallet hoặc gửi link DexScreener + ví'}, ensure_ascii=False)
+
+def reply(mid, text, flt=None, preview=False, kb=True, chat=CHAT):
     m = {'id': mid, 'module': 'telegram:SendReplyMessage', 'version': 1,
          'parameters': {'__IMTCONN__': CONN},
-         'mapper': {'chatId': CHAT, 'text': text, 'parseMode': '', 'disableWebPagePreview': not preview},
+         'mapper': {'chatId': chat, 'text': text, 'parseMode': '', 'disableWebPagePreview': not preview},
          'metadata': {'designer': {'x': 0, 'y': 0}}}
+    if kb:
+        m['mapper'].update({'replyMarkupAssembleType': 'reply_markup_enter', 'replyMarkup': KEYBOARD})
     if flt: m['filter'] = flt
     return m
 
@@ -47,9 +55,9 @@ def put(mid, key, data, overwrite=True, flt=None):
     return m
 
 HELP = ('🤖 Nexora AI · bot giao việc\n\n'
-        '/wallet <link DexScreener> <địa chỉ ví>\n'
+        '👇 Bấm nút /wallet bên dưới, rồi gửi link DexScreener + địa chỉ ví.\n'
+        'Hoặc gõ một lần: /wallet <link DexScreener> <địa chỉ ví>\n'
         '→ Claude làm video on-chain + ảnh PnL, đăng TikTok · Instagram · YouTube và gửi PnL + caption về đây.\n\n'
-        'Có thể gửi /wallet trước, rồi gửi link + ví ở tin nhắn sau.\n'
         '/status: xem các việc đang chờ.')
 
 def job_route(first_id, flt, name):
@@ -98,7 +106,7 @@ routes = [
     {'flow': [reply(80, HELP, {'name': 'chủ: tin nhắn khác', 'conditions': [[
         IS_OWNER, NOT_CMD, c(OSTATE, 'text:notequal', 'awaiting_input')]]})]},
     # someone else → private bot
-    {'flow': [reply(90, '🔒 Đây là bot riêng của Nexora AI. Liên hệ: t.me/mrpumpsolana',
+    {'flow': [reply(90, '🔒 Đây là bot riêng của Nexora AI. Liên hệ: t.me/mrpumpsolana', kb=False, flt=
                     {'name': 'người lạ', 'conditions': [[c(OWNER, 'exist'), c(CHAT, 'text:notequal', OWNER)]]})]},
 ]
 
@@ -162,7 +170,15 @@ set_commands = {
               'mapper': {'urlMethod': 'setMyCommands', 'method': 'POST', 'bodyType': 'mapped_body',
                          'headers': [{'key': 'Content-Type', 'value': 'application/json'}],
                          'body': json.dumps({'commands': commands}, ensure_ascii=False)},
-              'metadata': {'designer': {'x': 0, 'y': 0}}}],
+              'metadata': {'designer': {'x': 0, 'y': 0}}},
+             {'id': 2, 'module': 'datastore:GetRecord', 'version': 1, 'parameters': {'datastore': DS},
+              'mapper': {'key': 'owner', 'returnWrapped': False}, 'metadata': {'designer': {'x': 300, 'y': 0}}},
+             dict(reply(3, '⌨️ Đã thêm nút giao việc bên dưới khung chat:\n'
+                           '• /wallet: giao việc mới (bot sẽ hỏi link DexScreener + ví)\n'
+                           '• /status: xem việc đang chờ\n'
+                           '• /help: hướng dẫn', chat='{{2.chat_id}}',
+                        flt={'name': 'đã có chủ', 'conditions': [[c('{{2.chat_id}}', 'exist')]]}),
+                  metadata={'designer': {'x': 600, 'y': 0}})],
     'metadata': {'instant': False, 'version': 1, 'designer': {'orphans': []},
                  'scenario': {'dlq': False, 'slots': None, 'dataloss': False, 'maxErrors': 3, 'autoCommit': True,
                               'roundtrips': 1, 'sequential': False, 'confidential': False}},

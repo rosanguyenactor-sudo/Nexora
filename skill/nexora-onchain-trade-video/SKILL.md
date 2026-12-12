@@ -237,11 +237,12 @@ node render_pnl.mjs --logo assets/token_<x>.png --symbol <X> --out pnl.png
 | Intake | Make scenario **7417349** "NEXORA \| Telegram @Nexora222_bot → /wallet (nhận việc)" (Telegram connection 12816273, hook 3176984), built by `telegram/build_blueprints.py <conn> <hook>` |
 | Worker API | Make scenario **7417526** "NEXORA \| Worker API" on custom webhook **3177052**, built by `telegram/build_worker_api.py <conn> <hook> <token>`. Actions: `ping`, `claim` (oldest `queued` job → `processing`, returned), `update` (processing / done / error), `report_photo`, `report_text` (owner chat only). A wrong token gets HTTP 403. The webhook URL and token live only in the scheduled task's prompt, never in this repo |
 | Report back (chat sessions) | Make scenario **7417336** "NEXORA \| Gửi kết quả → @Nexora222_bot" (on-demand inputs: chat_id, photo_url, caption, text) |
-| Command menu | Make scenario **7417324** "đăng ký menu lệnh" (setMyCommands: /wallet, /status, /help), run once |
+| Command menu + buttons | Make scenario **7417324** "đăng ký menu lệnh + nút /wallet" (setMyCommands: /wallet, /status, /help; then sends the owner a persistent reply keyboard: `/wallet` on row 1, `/status` · `/help` on row 2), run once. Every owner reply from the intake re-sends the same keyboard |
 | Worker | Claude Code scheduled task, hourly, fresh session in the cloud environment **"Nexora"** (allows api.dexscreener.com, api.geckoterminal.com, api.mainnet-beta.solana.com, cdn/dd.dexscreener.com, hook.us2.make.com; Buffer key saved as a network secret for api.buffer.com). It needs **no connector**: queue and Telegram through the Worker API, posts through `telegram/nexora_worker.py`, code and media through this repo. Steps: `telegram/WORKER.md` |
 
 **Commands:**
 - `/wallet <link> <wallet>`: queues a job in one message.
 - `/wallet` alone: the bot asks for the link + wallet and takes them from the next message.
+- **/wallet button** (under the chat box): same as sending `/wallet` alone. If the buttons are hidden, send `/help` (or tap the ⌨️ icon) to bring them back.
 
 **Ownership:** the first chat that sends `/start` after the bot is connected becomes the owner. Anyone else gets "bot riêng".
