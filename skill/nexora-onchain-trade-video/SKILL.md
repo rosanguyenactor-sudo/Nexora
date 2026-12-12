@@ -236,12 +236,16 @@ node render_pnl.mjs --logo assets/token_<x>.png --symbol <X> --out pnl.png
    - the hashtags `#solana #memecoin #crypto #aitrading #nexoraai`.
 
 ## 11. Telegram /wallet job (automation)
-1. The user sends `/wallet` to @Nexora222_bot, followed by the DexScreener link and the wallet address.
-2. A Make scenario (Telegram Watch Updates on that bot):
-   1. parses the link and the wallet;
-   2. stores a job `{pair, wallet, chat_id, status: queued}` in a Make data store;
-   3. replies "Đã nhận, đang làm video…".
-3. A Claude Code scheduled task picks up queued jobs. For each job it:
-   1. runs sections 1–10;
-   2. replies on Telegram with the video links, the PnL PNG and the caption;
-   3. marks the job `done`.
+| Piece | Where |
+|---|---|
+| Job queue | Make data store **226103** "NEXORA — /wallet jobs". Record `owner` = owner chat ID + state (`idle` / `awaiting_input`); records `job_<YYYYMMDD-HHmmss>` = jobs (`queued` → `processing` → `done` / `error`) |
+| Intake | Make scenario "NEXORA \| Telegram @Nexora222_bot → /wallet (nhận việc)", built by `telegram/build_blueprints.py <conn> <hook>` |
+| Report back | Make scenario "NEXORA \| Gửi kết quả → @Nexora222_bot" (on-demand inputs: chat_id, photo_url, caption, text) |
+| Command menu | Make scenario "đăng ký menu lệnh" (setMyCommands: /wallet, /status, /help), run once |
+| Worker | Claude Code scheduled task, hourly, fresh session; prompt = `telegram/WORKER.md` |
+
+**Commands:**
+- `/wallet <link> <wallet>`: queues a job in one message.
+- `/wallet` alone: the bot asks for the link + wallet and takes them from the next message.
+
+**Ownership:** the first chat that sends `/start` after the bot is connected becomes the owner. Anyone else gets "bot riêng".
