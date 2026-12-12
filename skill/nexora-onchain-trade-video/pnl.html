@@ -9,6 +9,7 @@
 <body>
 <canvas id="c" width="1080" height="1350"></canvas>
 <script src="data.js"></script>
+<script src="assets/nexora_logo.js"></script>
 <script>
 // PnL card: every number is computed from the on-chain balances in data.js.
 // Query: ?logo=assets/token_beat.png&symbol=BEAT
@@ -43,16 +44,11 @@ function hero(s, x, y, size, top, bot, side, align = 'left', depth = 9, glow = '
   ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = 30; ctx.fillStyle = g; ctx.fillText(s, x, y); ctx.restore();
   ctx.fillStyle = g; ctx.fillText(s, x, y);
 }
+// Brand mark: assets/nexora_logo.js (from brand/logo/nexora_icon.svg).
+const LOGO = new Image(); LOGO.src = window.NEXORA_LOGO;
 function logoN(x, y, s) {
-  ctx.save(); ctx.shadowColor = '#a855f7'; ctx.shadowBlur = 60;
-  ctx.beginPath(); ctx.roundRect(x, y, s, s, s * .26);
-  const g = ctx.createLinearGradient(x, y, x + s, y + s); g.addColorStop(0, '#7c3aed'); g.addColorStop(1, '#10b981');
-  ctx.fillStyle = g; ctx.fill(); ctx.restore();
-  const hl = ctx.createLinearGradient(0, y, 0, y + s * .5); hl.addColorStop(0, 'rgba(255,255,255,.4)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.beginPath(); ctx.roundRect(x, y, s, s * .5, [s * .26, s * .26, 0, 0]); ctx.fillStyle = hl; ctx.fill();
-  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x, y, s, s, s * .26); ctx.stroke(); ctx.restore();
-  ctx.save(); ctx.shadowColor = '#fff'; ctx.shadowBlur = 18; ctx.strokeStyle = '#fff'; ctx.lineWidth = s * .11; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(x + s * .3, y + s * .7); ctx.lineTo(x + s * .3, y + s * .3); ctx.lineTo(x + s * .7, y + s * .7); ctx.lineTo(x + s * .7, y + s * .3); ctx.stroke(); ctx.restore();
+  ctx.save(); ctx.shadowColor = 'rgba(168,85,247,.85)'; ctx.shadowBlur = 56; ctx.drawImage(LOGO, x, y, s, s); ctx.restore();
+  ctx.drawImage(LOGO, x, y, s, s);
 }
 function solMark(x, y, w) {
   const g = ctx.createLinearGradient(x, y, x + w, y + w); g.addColorStop(0, '#9945ff'); g.addColorStop(1, '#14f195');
@@ -178,7 +174,7 @@ function draw(logoImg) {
   txt('Verified on-chain · Solana · Dec 12, 2026 · Not financial advice', 540, 1318, IN(600, 24), 'rgba(226,232,240,.75)', 'center');
 }
 window.PNL = { totalBuy, totalSell, pnl, roi };
-document.fonts.ready.then(() => Promise.all(['italic 900 80px "Exo 2"', 'italic 800 40px "Exo 2"', '800 40px Inter', '600 30px Inter', "800 30px 'JetBrains Mono'"].map(f => document.fonts.load(f, 'NEXORA AI 0123456789 +.%/…')))).then(() => {
+document.fonts.ready.then(() => Promise.all(['italic 900 80px "Exo 2"', 'italic 800 40px "Exo 2"', '800 40px Inter', '600 30px Inter', "800 30px 'JetBrains Mono'"].map(f => document.fonts.load(f, 'NEXORA AI 0123456789 +.%/…')).concat(LOGO.decode()))).then(() => {
   const src = q.get('logo');
   if (!src) { draw(null); window.READY = true; return; }
   const im = new Image(); im.onload = () => { draw(im); window.READY = true; }; im.onerror = () => { draw(null); window.READY = true; }; im.src = src;

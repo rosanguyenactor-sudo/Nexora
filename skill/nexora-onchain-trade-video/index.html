@@ -10,6 +10,7 @@
 <body>
 <canvas id="c" width="1080" height="1920"></canvas>
 <script src="data.js"></script>
+<script src="assets/nexora_logo.js"></script>
 <script>
 {
 const W = 1080, H = 1920;
@@ -151,15 +152,11 @@ function drawBg() {
   for (let x = 0; x <= W; x += 60) { ctx.beginPath(); ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, H); ctx.stroke(); }
   for (let y = 0; y <= H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y + .5); ctx.lineTo(W, y + .5); ctx.stroke(); }
 }
+// Brand mark: assets/nexora_logo.js (from brand/logo/nexora_icon.svg), preloaded before READY.
+const LOGO = new Image(); LOGO.src = window.NEXORA_LOGO;
 function logo(c, x, y, s) {
-  rr(c, x + s * .05, y + s * .09, s, s, s * .26); c.fillStyle = C.purD; c.fill();
-  const g = c.createLinearGradient(x, y, x + s, y + s); g.addColorStop(0, '#7c3aed'); g.addColorStop(1, '#10b981');
-  rr(c, x, y, s, s, s * .26); c.fillStyle = g; c.fill();
-  const hl = c.createLinearGradient(0, y, 0, y + s * .5); hl.addColorStop(0, 'rgba(255,255,255,.35)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
-  rr(c, x, y, s, s * .5, [s * .26, s * .26, 0, 0]); c.fillStyle = hl; c.fill();
-  c.strokeStyle = '#fff'; c.lineWidth = s * .11; c.lineCap = 'round'; c.lineJoin = 'round';
-  c.beginPath(); c.moveTo(x + s * .3, y + s * .7); c.lineTo(x + s * .3, y + s * .3); c.lineTo(x + s * .7, y + s * .7); c.lineTo(x + s * .7, y + s * .3); c.stroke();
-  c.lineCap = 'butt'; c.lineJoin = 'miter';
+  c.save(); c.shadowColor = 'rgba(30,10,70,.38)'; c.shadowBlur = s * .2; c.shadowOffsetY = s * .07;
+  c.drawImage(LOGO, x, y, s, s); c.restore();
 }
 const STAGES = ['Scan', 'Filter', 'Buy', 'Hold', 'Take profit'];
 function stageIdx(t) { if (t >= T.loop + .36) return 0; return t < T.filter ? 0 : t < T.buy ? 1 : t < T.hold ? 2 : t < T.take ? 3 : 4; }
@@ -558,7 +555,7 @@ const q = new URLSearchParams(location.search);
 document.fonts.ready.then(() => Promise.all([
   '800 62px Sora', '700 44px Sora', '600 30px Sora', '700 34px Inter', '600 30px Inter', '500 25px Inter',
   '800 30px "JetBrains Mono"', '700 30px "JetBrains Mono"', '600 24px "JetBrains Mono"'
-].map(f => document.fonts.load(f, 'Nexora AI 0123456789 ×≈$…✓›')))).then(() => {
+].map(f => document.fonts.load(f, 'Nexora AI 0123456789 ×≈$…✓›')).concat(LOGO.decode()))).then(() => {
   render(q.has('t') ? +q.get('t') : 0);
   window.READY = true;
 });

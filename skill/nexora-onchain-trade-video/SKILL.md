@@ -3,7 +3,7 @@ name: nexora-onchain-trade-video
 description: Turn a Solana wallet address and a DexScreener pair link into (1) a short, seamlessly looping vertical video (1080x1920, 60 fps, ~18.5 s) branded "Nexora AI" that shows the wallet's real trades (scan, filter, buy, hold, take profit) with 3D motion graphics, camera moves, platform-safe layout and a 130 BPM remix with vocal chops, and (2) a NEXORA AI PnL card (1080x1350) with the token logo plus a short Telegram caption. Every number comes from on-chain balances. Use when asked to make a promo video, PnL image or post for a wallet's meme-coin trade, including the Telegram command /wallet <dexscreener link> <wallet>.
 ---
 
-# Nexora AI: on-chain trade video + PnL card (v3)
+# Nexora AI: on-chain trade video + PnL card (v3.1)
 
 One wallet, one token. The outputs are:
 - a looping MP4 for TikTok, Instagram Reels and YouTube Shorts;
@@ -27,7 +27,18 @@ Every figure comes from a transaction the viewer can look up. Nothing is simulat
 | `audio.py` | Remix bed, vocal chops and SFX on one grid. The tail is wrapped onto the start so the loop is seamless |
 | `pnl.html` | PnL card renderer. Takes `?logo=<file>&symbol=<TICKER>` and exposes `window.PNL` |
 | `render_pnl.mjs` | `node render_pnl.mjs --logo assets/token_x.png --symbol X --out pnl.png` |
-| `assets/` | Token logo (800×800 PNG) |
+| `assets/nexora_logo.js` | Nexora AI brand mark as a PNG data URL (`window.NEXORA_LOGO`), loaded by `index.html` and `pnl.html` |
+| `assets/token_<ticker>.png` | Token logo (800×800 PNG) |
+| `brand/` | Logo kit: `make_logo.py` (SVG, text as paths) + `render_logo.mjs` (PNG); icon, avatar, horizontal and stacked lockups |
+
+## 0. Brand logo (always)
+Every video and PnL card carries the Nexora AI mark: a squircle with a violet → night-blue gradient and an **N drawn as a price line** (up, dip, rally) ending in a neon-green arrow, with two violet data-point nodes.
+- **Video header:** 86 px at `(SAFE.x0, 214)`, with a soft drop shadow, next to the 3D "Nexora AI" wordmark.
+- **Video profit card:** 72 px at the top left, next to `$TICKER · Name`.
+- **PnL card:** 230 px at the top left with a violet glow, next to "NEXORA AI".
+- **How it is loaded:** `assets/nexora_logo.js` holds the mark as a data URL so the canvas stays untainted under `file://`. `LOGO.decode()` is awaited before `READY`.
+- **If the brand mark changes:** edit `brand/make_logo.py`, run `python3 make_logo.py && node render_logo.mjs`, then regenerate `assets/nexora_logo.js` from `nexora_icon.svg` at 512 px.
+- **Colours:** violet `#5b21b6 → #2a0b6b → #0b1633`, neon green `#14f195`, nodes `#8b5cf6`. Wordmark: Sora 800, "NEXORA" white or ink `#140b2e`, "AI" green (`#059669` on light backgrounds).
 
 ## 1. Data
 Fetch the data through these Make scenarios:
