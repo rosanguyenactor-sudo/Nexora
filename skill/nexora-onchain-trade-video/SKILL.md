@@ -1,0 +1,236 @@
+---
+name: nexora-onchain-trade-video
+description: Turn a Solana wallet address and a DexScreener pair link into (1) a short, seamlessly looping vertical video (1080x1920, 60 fps, ~18.5 s) branded "Nexora AI" that shows the wallet's real trades (scan, filter, buy, hold, take profit) with 3D motion graphics, camera moves, platform-safe layout and a 130 BPM remix with vocal chops, and (2) a NEXORA AI PnL card (1080x1350) with the token logo plus a short Telegram caption. Every number comes from on-chain balances. Use when asked to make a promo video, PnL image or post for a wallet's meme-coin trade, including the Telegram command /wallet <dexscreener link> <wallet>.
+---
+
+# Nexora AI: on-chain trade video + PnL card (v3)
+
+One wallet, one token. The outputs are:
+- a looping MP4 for TikTok, Instagram Reels and YouTube Shorts;
+- a PnL PNG plus a Telegram caption, which the user posts to their channel themselves.
+
+Every figure comes from a transaction the viewer can look up. Nothing is simulated, and no outcome is claimed beyond what the chain shows.
+
+## Inputs
+- **Required:** wallet address and DexScreener pair link. These come from chat or from the Telegram command `/wallet <link> <wallet>`.
+- **Optional:**
+  - brand (default `Nexora AI`)
+  - music file (default: the synthesized 130 BPM remix)
+  - DM link for the caption (default `t.me/mrpumpsolana`)
+
+## Files
+| File | Part |
+|---|---|
+| `data.js` | Verified data: trades, pool, mint, candles, SOL price |
+| `index.html` | Video canvas renderer. `render(t)` draws second `t`, and `render(0)` equals `render(DURATION)` |
+| `render.mjs` | Playwright → JPEG frames → ffmpeg H.264. Flags: `--stills a,b,c` for previews, `--fps`, `--out` |
+| `audio.py` | Remix bed, vocal chops and SFX on one grid. The tail is wrapped onto the start so the loop is seamless |
+| `pnl.html` | PnL card renderer. Takes `?logo=<file>&symbol=<TICKER>` and exposes `window.PNL` |
+| `render_pnl.mjs` | `node render_pnl.mjs --logo assets/token_x.png --symbol X --out pnl.png` |
+| `assets/` | Token logo (800×800 PNG) |
+
+## 1. Data
+Fetch the data through these Make scenarios:
+- **`AI Ops - public API fetch (read only)`** (GET):
+  - DexScreener pair: `api.dexscreener.com/latest/dex/pairs/solana/<pair>`
+  - GeckoTerminal 5-minute OHLCV
+- **`AI Ops - Solana RPC POST (read only)`**, in this order:
+  1. getTokenAccountsByOwner
+  2. getSignaturesForAddress on the token account
+  3. getTransaction, 4 per batch
+  4. getAccountInfo on the mint
+
+For each trade, store: signature, blockTime, wallet SOL before and after, token balance after.
+
+PnL = last SOL after − first SOL before. It must equal the sum of the trade deltas.
+
+**Token logo:**
+1. Take `info.imageUrl` from the DexScreener pair (`https://cdn.dexscreener.com/cms/images/<id>?...`).
+2. Append `&format=png`.
+3. Download it with curl. cdn.dexscreener.com and dd.dexscreener.com are on the environment allowlist.
+4. Save it as `assets/token_<ticker>.png`.
+
+Never build a proxy scenario that returns file bytes.
+
+## 2. Timeline: 10 bars at 130 BPM = 18.46 s
+One beat is 0.4615 s and one bar is 1.846 s.
+
+`T = { lock: BAR+2·BEAT, filter: 2·BAR, pass: 2·BAR+3·BEAT, buy: 3·BAR, init: 4·BAR, hold: 5·BAR, take: 7·BAR, card: 8·BAR, loop: DUR−2·BEAT }`
+
+| Bars | Stage | Picture | Camera (main stage only) | Sound |
+|---|---|---|---|---|
+| 0–1 | Scan (hook) | 3D perspective radar. The mint address decodes letter by letter, and a light beam rises on lock. Glass plate "AI SCANNING" at y≈590 | Drift, then a 1.3× push-in on lock | Full beat from frame 1, arp, glitch, zap + ding on lock |
+| 2 | Filter | 6 checks tick on the 16th-note grid; a "6/6 PASSED" stamp lands on beat 4 | Gentle dolly-in | Rising ticks, stamp impact |
+| 3–4 | Buy | 3D candles, BUY marker and the swap card (see 2a). Plate "BUY" at y≈540 | 1.3× punch-zoom on the midpoint between the BUY marker and the swap card, so neither is cropped | Impact, laser, coin, crash, chop riff |
+| 5–6 | Hold | Time-lapse to the exit while the holding value grows | Slow push | Build: filter sweep, riser, snare roll, and a 1/8-note silence before the drop. Chant "hey" on beats 1 and 3 of bars 7–8 |
+| 7 | Take profit | 6 sells, one every 8th note, while the balance counts up. Plate "TAKE PROFIT" at y≈960 | Shake on the drop, 1.3× zoom on the sell cluster | DROP: a big "hey" one beat before, then impact, crash and sub; coin + laser on each sell |
+| 8–9 | Profit card → loop | The card flips in, then tilts while two light sweeps cross it. In the last 2 beats the card flips out and the radar returns to its frame-0 state | Static, then pull back | Shimmer, coin cascade, reverse cymbal into bar 0 |
+
+### 2a. Swap card (fills the BUY moment)
+- **Position:** to the right of the chart, `{x:476, y:MP.y+190, w:306, h:280}`.
+- **At BUY:** shows `SWAP CONFIRMED −4.0208 SOL ↓ +8.74M BEAT ✓`. The token amount counts up.
+- **At `T.init`:** flips to `INITIALS OUT −4.25M BEAT ↓ +4.8756 SOL · Cost recovered ✓`.
+- **At `T.hold`:** fades out.
+
+## 3. Layout and platform safe zones (1080×1920)
+**Safe zone:** `SAFE = {x0:60, x1:944, y0:210, y1:1530}`. All key information stays inside it. The areas outside it are covered by:
+- the TikTok, Reels and Shorts buttons on the right (136 px);
+- the caption, music and username at the bottom (390 px);
+- the status bar and tabs at the top (210 px).
+
+**Header** (opaque band, y 0–396, fixed HUD):
+- logo 86 px, brand 56 px in 3D, "AI on-chain scanner" 30 px
+- clock 48 px, pills 28 px
+- **No wallet address in the header.**
+
+**Main stage:** `MP = {x:60, y:404, w:884, h:706}`.
+- Chart area: `CH = {x0:184, x1:790, y0:MP.y+176, y1:MP.y+612}`.
+- This is the only layer the camera zooms or moves.
+
+**Transaction feed:** `LP = {x:60, y:1130, w:884, h:400}`.
+- Drawn in screen space: it is never zoomed and gets only half the shake.
+- Title row: the wallet address in mono 28 px.
+- Each row has two lines:
+  - line 1: badge, time (32 px), ±SOL (40 px)
+  - line 2: token delta (28 px), signature (28 px, purple)
+
+**Ticker band** at y≈1626:
+- Outside the safe zone, so it is decorative only.
+- Scrolls with a period that fits the loop: `off = ((t/DUR)·2·P) % P`.
+
+**Kinetic words:**
+- 112 px Sora on a white frosted-glass plate with a soft shadow.
+- Placed at a y that never covers markers or the swap card.
+
+## 4. Type
+- **Fonts:**
+  - Display: Sora 800 (brand, stage words, big numbers).
+  - UI: Inter 600/700.
+  - Numbers, times and signatures: JetBrains Mono 700/800.
+- **Sizes:**
+  - Minimum 28 px everywhere, signatures included.
+  - Labels 30–36 px.
+  - Key values 40–64 px.
+  - The hero number auto-fits, up to 150 px.
+
+## 5. 3D and motion
+- **Extruded 3D text:** 10–14 depth layers in a darker shade, a gradient face and a light top edge.
+- **3D slabs:** panels and candles get a darker side face offset down and right, plus a glossy top highlight.
+- **Perspective radar:** ellipse plane (rx 380, ry 176) with rings, a beam and a 160 px target light pillar.
+- **Profit card** (`CW=860`, height 960, `CARD_Y=880`):
+  - Rendered off-screen and drawn in 64 vertical strips for the rotateY flip.
+  - After landing, it tilts by `.14·sin(...)`.
+  - Two diagonal light sweeps cross it, at `T.card+1.45` and `T.card+2.05`.
+  - A shadow quad under the card follows the tilt.
+- **Camera:** one transform per frame for the main stage, built from eased keyframes (focus point and zoom).
+- **Shake:** a decaying sine, on the BUY and on the drop.
+- **Chart time-axis step:**
+  - span ≤ 1500 s → 5 min
+  - span ≤ 3600 s → 15 min
+  - longer → 30 min
+
+## 6. Look
+- **Background:** white, with a faint violet gradient and a grid.
+- **Colours:**
+  - brand: violet `#6d28d9`
+  - buys and profit: green `#10b981`
+  - sells: red `#f43f5e`
+  - initials out: amber `#f59e0b`
+  - profit card: deep violet with neon green `#14f195`
+- **Formats:** times in UTC, numbers in en-US format.
+- **Leave out:** no source footer and no QR code. "Not financial advice" stays small on the card.
+
+## 7. Audio
+- **Bed:** a 130 BPM house/trap remix (kick, clap, hats, sub bass, chord stabs, arp) with SFX on the same grid.
+- **Vocal chops:** formant synthesis.
+  - `voice()`: a sawtooth glottal source with vibrato and breath noise, filtered through vowel formants (a/o/e/i), with optional vowel morph and pitch glide.
+  - `hey()`: a breath attack plus a 3-voice stacked "e→i" shout. A big one lands one beat before `T_TAKE`; a chant plays on beats 1 and 3 of bars 7–8.
+  - `chop()`: an offbeat "ah/oh" riff on 16th steps 2, 6, 10 and 14 in bars 3, 4, 7, 8 and 9.
+- **Master:**
+  1. Scale so that the 99.5th percentile of |x| is 1.1.
+  2. Apply `tanh`.
+  3. Normalize the peak to −1 dBFS.
+  4. Add the overflow past `DUR` onto the start.
+
+  Target mean level ≈ −12 dB.
+
+## 8. PnL card (pnl.html → PNG, 1080×1350)
+- **Style:** a neon dark card with a chamfered frame, the Nexora N logo, "NEXORA AI" in chrome/cyan italic Exo 2, and the badges "AI MEME HUNTER" and "AUTO TRADING 24/7". The art is original: never copy another brand's layout pixel for pixel.
+- **Token row:** Solana mark, circular token logo (`?logo=`), `<SYMBOL> / SOL · Solana Meme Coin`, and `Wallet (Solscan) 42ZrQB…knWdz7`.
+- **Figures** (from data.js; they must match the video):
+  - TOTAL BUY: SOL spent on buys
+  - TOTAL SELL: SOL received
+  - PNL: SELL − BUY
+  - ROI: PNL / BUY
+- **Footer:** "Verified on-chain · Solana · <date> · Not financial advice".
+- **Check:** nothing touches the frame or the chamfers, and `render_pnl.mjs` prints `window.PNL`.
+
+**Telegram caption** (Vietnamese; the user posts it to their channel themselves):
+```
+🚀 NEXORA AI săn meme Solana: vốn <buy> SOL → chốt lãi +<pnl> SOL
+💎 $<SYMBOL> (<name>) · <dex>
+🟢 Mua <buy> SOL @ MC ≈ <mc_buy>
+🟠 Bán vốn +<initials> SOL sau <time> (đã thu hồi vốn)
+🔴 Chốt lời <n> lệnh @ MC ≈ <mc_sell>, tổng thu về <sell> SOL
+⏱ Giữ <hold> · ROI +<roi>% (x<mult>)
+🔗 Ví: <wallet>
+solscan.io/account/<wallet>
+🤖 DM để mua BOT 👉 t.me/mrpumpsolana
+⚠️ Kết quả quá khứ không đảm bảo lợi nhuận tương lai. Không phải lời khuyên đầu tư.
+```
+
+## 9. Render and QA
+```
+node render.mjs --stills 0,2.9,4.6,5.8,7.6,13.3,16,18.4
+python3 audio.py build/music.wav
+node render.mjs --fps 60 --out build/video_silent.mp4
+ffmpeg -i build/video_silent.mp4 -i build/music.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -movflags +faststart out.mp4
+node render_pnl.mjs --logo assets/token_<x>.png --symbol <X> --out pnl.png
+```
+- **Never use `-shortest`.** The frames are `0 … round(DUR×fps) − 1`, which is 1108 frames at 60 fps.
+- **Loop check:** diff the stills at `0` and at `DURATION`. The maximum pixel difference must be 0.
+
+**Before publishing, check that:**
+- the PnL equals the final minus the initial wallet SOL;
+- the signatures match `data.js`;
+- the drop lands on the first sell frame;
+- the first and last frames match;
+- no text is smaller than 28 px;
+- key information is inside `SAFE`;
+- the plates never cover the BUY marker, the swap card or the sells;
+- the feed stays fully visible during every zoom.
+
+## 10. Publish
+1. **Store the media:** commit the MP4 and the PNG to `rosanguyenactor-sudo/Nexora` as `videos/<date>-<ticker>-<pnl>sol.mp4` and `pnl/<date>-<ticker>.png`, then push the media branch.
+   - Use the `raw.githubusercontent.com/...` URL as the public file URL.
+   - Cloud sessions cannot create GitHub releases (HTTP 403).
+2. **TikTok and Instagram Reels:** post through Buffer, organization "My Organization".
+   1. Call `upload_asset` with the raw URL.
+   2. Call `create_post` with `mode: shareNow`, once per channel:
+      - TikTok `nexora.aisol`: set a title and `isAiGenerated: true`.
+      - Instagram `pumpmeme.crypto`: type reel, `shouldShareToFeed: true`.
+   3. Poll `get_post` until the status is `sent`, then read `externalLink`.
+3. **YouTube Shorts:** POST JSON to the Make webhook of scenario `NEXORA | Webhook → YouTube Shorts`.
+   - **Payload:** `{id, video_url, title (≤100 chars, incl. #Shorts), caption, hashtags[], visibility:"public", platforms:["youtube"]}`.
+   - **Filter:** it accepts only URLs under `github.com/rosanguyenactor-sudo/Nexora/releases/download/` or `raw.githubusercontent.com/rosanguyenactor-sudo/Nexora/`.
+   - **Do not use `scenarios_run`:** it does not feed the webhook trigger and runs a single empty operation.
+   - **Response:** `{"youtube":{"url":"https://www.youtube.com/shorts/<id>"}}`.
+4. **PnL and caption:** send them only to the user's task bot on Telegram, @Nexora222_bot, through the Make Telegram connection for that bot. **Never post to the channel**: the user posts there themselves.
+5. **Social caption:** include
+   - the result and the $TICKER buy and sell MC;
+   - the hold time;
+   - "100% on-chain, verifiable on Solscan";
+   - `🤖 DM để mua BOT: t.me/mrpumpsolana`;
+   - a past-results disclaimer;
+   - the hashtags `#solana #memecoin #crypto #aitrading #nexoraai`.
+
+## 11. Telegram /wallet job (automation)
+1. The user sends `/wallet` to @Nexora222_bot, followed by the DexScreener link and the wallet address.
+2. A Make scenario (Telegram Watch Updates on that bot):
+   1. parses the link and the wallet;
+   2. stores a job `{pair, wallet, chat_id, status: queued}` in a Make data store;
+   3. replies "Đã nhận, đang làm video…".
+3. A Claude Code scheduled task picks up queued jobs. For each job it:
+   1. runs sections 1–10;
+   2. replies on Telegram with the video links, the PnL PNG and the caption;
+   3. marks the job `done`.
