@@ -222,13 +222,22 @@ node render_pnl.mjs --logo assets/token_<x>.png --symbol <X> --out pnl.png
    - In a chat session with the Buffer connector you can post the same way with `upload_asset` + `create_post`. Do not post twice.
 3. **Do not rely on the old Make scenario 7415012 (GitHub push → Buffer).** Its GraphQL request misses `needsApproval` and uses a fragment type that does not exist, so it never created a post. Two of its channel IDs are not in the organization.
 4. **PnL and caption:** send them only to the user's task bot on Telegram, @Nexora222_bot (`nexora_worker.py report-photo` / `report-text`, which can only reach the owner's chat). **Never post to the channel**: the user posts there themselves.
-5. **Social caption:** include
-   - the result and the $TICKER buy and sell MC;
-   - the hold time;
-   - "100% on-chain, verifiable on Solscan";
-   - `🤖 DM để mua BOT: t.me/mrpumpsolana`;
-   - a past-results disclaimer;
-   - the hashtags `#solana #memecoin #crypto #aitrading #nexoraai`.
+5. **Social caption (TikTok, Instagram, YouTube): English, short, SEO-friendly, platform-safe.** `nexora_worker.py publish` checks it and refuses to post if a rule fails.
+   - **Title** (TikTok title; YouTube adds ` #Shorts`), 90 characters at most, keywords first:
+     `AI Trading Bot on Solana: <buy> SOL → +<pnl> SOL on $<TICKER> Memecoin`
+   - **Caption** (same text on all three; example `assets/social_caption_example.txt`):
+     ```
+     AI trading bot on Solana: <buy> SOL → +<pnl> SOL realized PnL on $<TICKER> 📈
+     Entry MC ~$<buy MC> → exit MC ~$<sell MC> · held <hold> · 100% on-chain, verifiable on Solscan.
+
+     🤖 Nexora AI bot: t.me/mrpumpsolana
+
+     Not financial advice. Past results do not guarantee future results. Crypto is high risk.
+
+     #solana #memecoin #crypto #aitrading #nexoraai
+     ```
+   - SEO: the first line carries the search keywords (AI trading bot, Solana, memecoin, $TICKER) and the result. Use exactly these 5 hashtags (Instagram allows 5; YouTube gets `#Shorts` added).
+   - Platform-safe wording: state facts only (amounts, MC, hold time, "realized PnL"). Never write get-rich-quick, scam or spam bait such as "get rich", "easy/free money", "passive income", "guaranteed", "risk-free", "100x" / "x14", "moon", "pump", "gamble", "giveaway", "airdrop", "DM to buy", "buy the bot". The bot line stays neutral ("Nexora AI bot: t.me/mrpumpsolana"). Always keep the disclaimer.
 
 ## 11. Telegram /wallet job (automation)
 | Piece | Where |
