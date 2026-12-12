@@ -8,9 +8,9 @@ Body (JSON): {"token": "...", "action": "...", ...}
   claim                                  → oldest job with status "queued" is set to "processing" and returned:
                                            {"ok":true,"job":{"key","chat_id","pair_url","wallet","created"}} or {"ok":true,"job":null}
   update  key, status, result            → status must be processing | done | error; {"ok":true,"key":...}
-  report_photo  photo_url, caption       → PnL photo to the owner's chat (photo_url must be a raw.githubusercontent.com
-                                           URL of the repo; caption cut to 1024); {"ok":true,"message_id":...}
-  report_text   text                     → text message to the owner's chat; {"ok":true,"message_id":...}
+  report_photo  photo_url, caption [, parse_mode "HTML"] → PnL photo to the owner's chat (photo_url must be a raw.githubusercontent.com
+                                           URL of the repo; caption cut to 1024); {"ok":true,"message_id":...,"entities":"text_link,custom_emoji,..."}
+  report_text   text [, parse_mode "HTML"]             → text message to the owner's chat; {"ok":true,"message_id":...}
 A wrong token gets HTTP 403. Messages only ever go to the owner chat (data store record "owner"), never to a channel.
 Keep the webhook URL and the token out of the repository: they live only in the scheduled task's prompt.
 """
@@ -72,15 +72,15 @@ routes = [
          'filter': flt('report_photo', [AUTH, act('report_photo'), c('{{2.chat_id}}', 'exist'),
                                         c('{{1.photo_url}}', 'text:startwith', RAW_PREFIX)]),
          'mapper': {'chatId': '{{2.chat_id}}', 'sendType': 'send_byurl', 'httpUrl': '{{1.photo_url}}',
-                    'caption': '{{substring(1.caption; 0; 1024)}}', 'parseMode': ''},
+                    'caption': '{{substring(1.caption; 0; 1024)}}', 'parseMode': '{{if(1.parse_mode = "HTML"; "HTML"; "")}}'},
          'metadata': {'designer': {'x': 0, 'y': 0}}},
-        respond(41, '{"ok":true,"message_id":"{{40.message_id}}"}')]},
+        respond(41, '{"ok":true,"message_id":"{{40.message_id}}","entities":"{{join(map(ifempty(40.caption_entities; emptyarray); "type"); ",")}}"}')]},
     {'flow': [
         {'id': 50, 'module': 'telegram:SendReplyMessage', 'version': 1, 'parameters': {'__IMTCONN__': CONN},
          'filter': flt('report_text', [AUTH, act('report_text'), c('{{2.chat_id}}', 'exist'), c('{{1.text}}', 'exist')]),
-         'mapper': {'chatId': '{{2.chat_id}}', 'text': '{{1.text}}', 'parseMode': '', 'disableWebPagePreview': False},
+         'mapper': {'chatId': '{{2.chat_id}}', 'text': '{{1.text}}', 'parseMode': '{{if(1.parse_mode = "HTML"; "HTML"; "")}}', 'disableWebPagePreview': True},
          'metadata': {'designer': {'x': 0, 'y': 0}}},
-        respond(51, '{"ok":true,"message_id":"{{50.message_id}}"}')]},
+        respond(51, '{"ok":true,"message_id":"{{50.message_id}}","entities":"{{join(map(ifempty(50.entities; emptyarray); "type"); ",")}}"}')]},
 ]
 for i, r in enumerate(routes):
     for j, m in enumerate(r['flow']):

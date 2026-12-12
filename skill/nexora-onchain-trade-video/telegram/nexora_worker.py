@@ -16,7 +16,7 @@ Usage:
     nexora_worker.py claim
     nexora_worker.py update <job_key> <processing|done|error> <result text>
     nexora_worker.py report-text <file|->
-    nexora_worker.py report-photo <raw PNG url> <caption file>
+    nexora_worker.py report-photo <raw PNG url> <caption file>   (HTML caption: SKILL.md section 8)
     nexora_worker.py publish --video-url <raw mp4 url> --caption-file <txt> --title <text> [--id <slug>] [--draft]
 
 `publish --draft` creates Buffer drafts (nothing goes public), checks they were accepted, deletes them
@@ -50,6 +50,11 @@ def env(name):
     if not v:
         raise SystemExit(f'{name} is not set (the scheduled task prompt exports it)')
     return v
+
+
+def html_mode(text):
+    """Telegram HTML parse mode when the text uses tags (links, animated emoji, bold)."""
+    return 'HTML' if any(t in text for t in ('<tg-emoji', '<a href', '<b>', '<i>')) else ''
 
 
 def api(action, **fields):
@@ -150,14 +155,15 @@ def main():
         print(json.dumps(api('update', key=a.key, status=a.status, result=a.result)))
     elif a.cmd == 'report-text':
         text = sys.stdin.read() if a.file == '-' else open(a.file, encoding='utf-8').read()
-        print(json.dumps(api('report_text', text=text.strip()[:4000])))
+        text = text.strip()[:4000]
+        print(json.dumps(api('report_text', text=text, parse_mode=html_mode(text))))
     elif a.cmd == 'report-photo':
         if not a.photo_url.startswith(RAW_PREFIX):
             raise SystemExit('photo URL must be a raw.githubusercontent.com URL of the Nexora repo')
         cap = open(a.caption_file, encoding='utf-8').read().strip()
         if len(cap) > 1024:
             raise SystemExit(f'caption is {len(cap)} characters; Telegram allows 1024')
-        print(json.dumps(api('report_photo', photo_url=a.photo_url, caption=cap)))
+        print(json.dumps(api('report_photo', photo_url=a.photo_url, caption=cap, parse_mode=html_mode(cap))))
     elif a.cmd == 'publish':
         publish(a)
 

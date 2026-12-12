@@ -54,7 +54,7 @@ The scheduled task's prompt exports three values before anything else: `NEXORA_W
 3. **Post:** `python3 nexora_worker.py publish --video-url <raw mp4> --caption-file <caption.txt> --title "<short title>" --id <date-ticker-pnlsol>`. It posts TikTok and Instagram Reels through Buffer and YouTube Shorts through the Make webhook, waits for each, and prints the three links. Run it **once**. If it fails, do not re-run it blindly: check which platforms already have a post (the output lists them) so nothing is posted twice.
 
 ## 5. Report to the owner
-1. `python3 nexora_worker.py report-photo <raw PnL url> <telegram_caption.txt>`, using the Telegram caption template from SKILL.md section 8 filled with this trade, ≤ 1024 characters.
+1. `python3 nexora_worker.py report-photo <raw PnL url> <telegram_caption.html>`, using the short two-line HTML caption from SKILL.md section 8 (animated emojis, link attached to the text) filled with this trade.
 2. `python3 nexora_worker.py report-text <file>` with "✅ Xong <job key>", the TikTok, Instagram and YouTube links, and the raw video URL.
 3. `python3 nexora_worker.py update <job key> done "<the three links>"`.
 

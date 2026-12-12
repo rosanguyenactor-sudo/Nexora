@@ -175,19 +175,18 @@ One beat is 0.4615 s and one bar is 1.846 s.
 - **Footer:** "Verified on-chain · Solana · <date> · Not financial advice".
 - **Check:** nothing touches the frame or the chamfers, and `render_pnl.mjs` prints `window.PNL`.
 
-**Telegram caption** (Vietnamese; the user posts it to their channel themselves):
+**Telegram caption** (Vietnamese, short; the user posts it to their channel themselves). It is HTML (send with `parse_mode: HTML`; `nexora_worker.py` switches it on by itself when the text has tags):
+- The link `https://t.me/mrpumpsolana` is attached to the text of both lines; the raw URL is not shown.
+- The emojis are Telegram's official animated emojis (set `RestrictedEmoji`, "Animated Emoji"). @Nexora222_bot may send them: Telegram keeps the `custom_emoji` entities, checked on 12 Dec 2026.
+- Keep the exact two lines and nothing else. Example: `assets/telegram_caption_example.html`.
+```html
+<tg-emoji emoji-id="5445284980978621387">🚀</tg-emoji> <a href="https://t.me/mrpumpsolana">NEXORA AI săn meme Solana: vốn <buy> SOL → chốt lãi +<pnl> SOL</a>
+
+<tg-emoji emoji-id="5372981976804366741">🤖</tg-emoji> <a href="https://t.me/mrpumpsolana">DM để mua BOT</a> <tg-emoji emoji-id="5471978009449731768">👉</tg-emoji>
 ```
-🚀 NEXORA AI săn meme Solana: vốn <buy> SOL → chốt lãi +<pnl> SOL
-💎 $<SYMBOL> (<name>) · <dex>
-🟢 Mua <buy> SOL @ MC ≈ <mc_buy>
-🟠 Bán vốn +<initials> SOL sau <time> (đã thu hồi vốn)
-🔴 Chốt lời <n> lệnh @ MC ≈ <mc_sell>, tổng thu về <sell> SOL
-⏱ Giữ <hold> · ROI +<roi>% (x<mult>)
-🔗 Ví: <wallet>
-solscan.io/account/<wallet>
-🤖 DM để mua BOT 👉 t.me/mrpumpsolana
-⚠️ Kết quả quá khứ không đảm bảo lợi nhuận tương lai. Không phải lời khuyên đầu tư.
-```
+`<buy>` = TOTAL BUY rounded to 2 decimals, `<pnl>` = PNL rounded to 2 decimals (same numbers as the card). Escape `&`, `<`, `>` in any text you add.
+
+**Animated emoji IDs** (same set), for other messages: 🚀 5445284980978621387 · 🤖 5372981976804366741 · 👉 5471978009449731768 · 💎 5471952986970267163 · 🔥 5420315771991497307 · 📈 5373001317042101552 · ✅ 5427009714745517609 · 💰 5375296873982604963. Write each as `<tg-emoji emoji-id="ID">🚀</tg-emoji>`. To look up more, run Make scenario 7421520 "NEXORA | Telegram tra emoji động (read only)" with `method: getStickerSet`, `body: {"name":"RestrictedEmoji"}` and `want: "<emoji>,<emoji>"`.
 
 ## 9. Render and QA
 ```
