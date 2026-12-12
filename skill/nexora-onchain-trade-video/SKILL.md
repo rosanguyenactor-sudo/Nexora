@@ -239,10 +239,10 @@ node render_pnl.mjs --logo assets/token_<x>.png --symbol <X> --out pnl.png
 | Piece | Where |
 |---|---|
 | Job queue | Make data store **226103** "NEXORA — /wallet jobs". Record `owner` = owner chat ID + state (`idle` / `awaiting_input`); records `job_<YYYYMMDD-HHmmss>` = jobs (`queued` → `processing` → `done` / `error`) |
-| Intake | Make scenario "NEXORA \| Telegram @Nexora222_bot → /wallet (nhận việc)", built by `telegram/build_blueprints.py <conn> <hook>` |
-| Report back | Make scenario "NEXORA \| Gửi kết quả → @Nexora222_bot" (on-demand inputs: chat_id, photo_url, caption, text) |
-| Command menu | Make scenario "đăng ký menu lệnh" (setMyCommands: /wallet, /status, /help), run once |
-| Worker | Claude Code scheduled task, hourly, fresh session; prompt = `telegram/WORKER.md` |
+| Intake | Make scenario **7417349** "NEXORA \| Telegram @Nexora222_bot → /wallet (nhận việc)" (Telegram connection 12816273, hook 3176984), built by `telegram/build_blueprints.py <conn> <hook>` |
+| Report back | Make scenario **7417336** "NEXORA \| Gửi kết quả → @Nexora222_bot" (on-demand inputs: chat_id, photo_url, caption, text) |
+| Command menu | Make scenario **7417324** "đăng ký menu lệnh" (setMyCommands: /wallet, /status, /help), run once |
+| Worker | Claude Code scheduled task `trig_01NB4oRKCaNJbX7fzCDXLD8G`, hourly at :38, fresh session; prompt = `telegram/WORKER.md`. It needs the Make and Buffer connectors attached in the routine settings |
 
 **Commands:**
 - `/wallet <link> <wallet>`: queues a job in one message.
