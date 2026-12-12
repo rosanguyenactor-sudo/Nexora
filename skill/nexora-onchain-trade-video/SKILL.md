@@ -175,14 +175,14 @@ One beat is 0.4615 s and one bar is 1.846 s.
 - **Footer:** "Verified on-chain · Solana · <date> · Not financial advice".
 - **Check:** nothing touches the frame or the chamfers, and `render_pnl.mjs` prints `window.PNL`.
 
-**Telegram caption** (Vietnamese, short; the user posts it to their channel themselves). It is HTML (send with `parse_mode: HTML`; `nexora_worker.py` switches it on by itself when the text has tags):
+**Telegram caption** (English, short; the user posts it to their channel themselves). It is HTML (send with `parse_mode: HTML`; `nexora_worker.py` switches it on by itself when the text has tags):
 - The link `https://t.me/mrpumpsolana` is attached to the text of both lines; the raw URL is not shown.
 - The emojis are Telegram's official animated emojis (set `RestrictedEmoji`, "Animated Emoji"). @Nexora222_bot may send them: Telegram keeps the `custom_emoji` entities, checked on 12 Dec 2026.
 - Keep the exact two lines and nothing else. Example: `assets/telegram_caption_example.html`.
 ```html
-<tg-emoji emoji-id="5445284980978621387">🚀</tg-emoji> <a href="https://t.me/mrpumpsolana">NEXORA AI săn meme Solana: vốn <buy> SOL → chốt lãi +<pnl> SOL</a>
+<tg-emoji emoji-id="5445284980978621387">🚀</tg-emoji> <a href="https://t.me/mrpumpsolana">NEXORA AI hunts Solana memes: <buy> SOL in → +<pnl> SOL profit taken</a>
 
-<tg-emoji emoji-id="5372981976804366741">🤖</tg-emoji> <a href="https://t.me/mrpumpsolana">DM để mua BOT</a> <tg-emoji emoji-id="5471978009449731768">👉</tg-emoji>
+<tg-emoji emoji-id="5372981976804366741">🤖</tg-emoji> <a href="https://t.me/mrpumpsolana">DM to buy the BOT</a> <tg-emoji emoji-id="5471978009449731768">👉</tg-emoji>
 ```
 `<buy>` = TOTAL BUY rounded to 2 decimals, `<pnl>` = PNL rounded to 2 decimals (same numbers as the card). Escape `&`, `<`, `>` in any text you add.
 
