@@ -1,64 +1,66 @@
-# Nexora /wallet worker (prompt for the hourly scheduled task)
+# Nexora /wallet worker (steps for the hourly scheduled task)
 
 You process jobs that the owner queued on Telegram (@Nexora222_bot) with `/wallet <DexScreener link> <wallet>`.
-Each run starts from nothing. Work in Vietnamese when writing to the owner; on-screen video text stays English.
+Each run starts from nothing, in the cloud environment "Nexora". **No connector is needed.** Everything goes through:
+- this repo (skill code, media hosting);
+- `telegram/nexora_worker.py` (job queue, Telegram reports, TikTok, Instagram, YouTube);
+- direct public APIs (DexScreener, GeckoTerminal, Solana RPC).
+
+Write to the owner in Vietnamese. On-screen video text stays in English.
+
+The scheduled task's prompt exports three values before anything else: `NEXORA_WORKER_API`, `NEXORA_WORKER_TOKEN` and `NEXORA_YT_HOOK`. They are secrets: never commit them, print them in a report, or send them anywhere else. The Buffer API key is injected by the network proxy for api.buffer.com; you never see it.
+
+## 0. Get the code (cheap)
+`git clone --depth 1 -b claude/nexora-media-skill https://github.com/rosanguyenactor-sudo/nexora.git` (public, read-only clone). The helper is `skill/nexora-onchain-trade-video/telegram/nexora_worker.py`.
 
 ## 1. Pick a job
-1. Make: `data-store-records_list` on data store **226103** ("NEXORA — /wallet jobs").
-2. Take the oldest record whose key starts with `job_` and whose `status` is `queued`. If there is none, stop here: do nothing else and end the run.
-3. Set that record's `status` to `processing` and `updated` to now (`data-store-records_update`, or `_replace` keeping every other field).
+1. `python3 nexora_worker.py claim`. It prints the job as JSON, or `null`. Claiming already sets the job to `processing`.
+2. If it prints `null`, end the run right away: render nothing, push nothing, send nothing.
 
-## 2. Get the skill
-1. `add_repo` owner `rosanguyenactor-sudo`, repo `nexora`, access `push`. Clone it and check out branch `claude/nexora-media-skill`.
-2. The skill is in `skill/nexora-onchain-trade-video/`. Read its `SKILL.md` and follow sections 0–10 exactly:
-   - logo
-   - data
-   - timeline
-   - layout
-   - audio
-   - PnL
-   - QA
-   - publish
-3. Work in a copy of that folder.
-4. Replace `data.js` with the new wallet's verified data and the token logo in `assets/`.
-5. Adapt the per-token strings in `index.html` and `pnl.html`:
-   - ticker and name
-   - amounts on the swap card
-   - date in the PnL footer
-   - card cells
+## 2. Make the video and the PnL
+1. Get push access: `add_repo` owner `rosanguyenactor-sudo`, repo `nexora`, access `push`, then push to branch `claude/nexora-media-skill` of that clone.
+2. Read `skill/nexora-onchain-trade-video/SKILL.md` and follow sections 0–9 exactly: logo, data, timeline, layout, type, 3D, audio, PnL, render/QA.
+3. Work in a copy of the skill folder.
+4. Build a new `data.js` from on-chain data fetched in this run (SKILL.md section 1: DexScreener, GeckoTerminal, Solana RPC with curl).
+5. Fetch the token logo from the pair's `info.imageUrl`.
+6. Adapt the per-token strings in `index.html` and `pnl.html`: ticker and name, swap-card amounts, card cells, date.
 
 ## 3. Rules before publishing anything
-- Every number must come from on-chain balances fetched in this run (Make scenarios `AI Ops - public API fetch (read only)` and `AI Ops - Solana RPC POST (read only)`).
-- If any of these is true, do **not** publish:
+- Every number must come from on-chain balances fetched in this run.
+- Check that PnL = final SOL − initial SOL and that it equals the sum of the trade deltas.
+- Do **not** publish if any of these is true:
   - the wallet has no trades on that pair;
   - the position is still open;
   - the net result is a loss;
   - the data cannot be verified.
 
-  Instead, send the owner a short Telegram message saying what you found, set the job to `error` with the reason, and end.
-- Never post the PnL image to a Telegram channel. It goes only to the owner's chat.
+  Instead, `report-text` what you found, `update <key> error "<reason>"`, and end.
+- Render QA (SKILL.md section 9):
+  - 1108 frames at 60 fps;
+  - frame 0 vs DURATION diff = 0;
+  - never use `-shortest`.
+- Never post the PnL image to a Telegram channel. It goes only to the owner's chat, which is the only place `report-photo` can send to.
 
 ## 4. Publish
-Follow SKILL.md section 10:
-1. **Commit the media:** commit the MP4 and the PnL PNG to the media branch, push, and use the raw.githubusercontent.com URLs.
-2. **TikTok + Instagram Reels:** Buffer (org "My Organization").
-   1. `upload_asset`.
-   2. `create_post` with shareNow.
-   3. Poll `get_post` until `sent` and read `externalLink`.
-3. **YouTube Shorts:** POST the JSON payload to the Make webhook of scenario "NEXORA | Webhook → YouTube Shorts" (hook.us2.make.com is allowed in this environment). Read `youtube.url` from the response.
+1. **Commit the media:** commit `videos/<date>-<ticker>-<pnl>sol.mp4` and `pnl/<date>-<ticker>.png`, push, then take the raw URLs at the pushed commit: `https://raw.githubusercontent.com/rosanguyenactor-sudo/Nexora/<sha>/<path>`. Check each with curl (HTTP 200) before using it.
+2. **Write the social caption** to a file. Include:
+   - the result;
+   - the $TICKER buy and sell MC;
+   - the hold time;
+   - "100% giao dịch on-chain, kiểm chứng được trên Solscan";
+   - `🤖 DM để mua BOT: t.me/mrpumpsolana`;
+   - the disclaimer;
+   - `#solana #memecoin #crypto #aitrading #nexoraai`.
+3. **Post:** `python3 nexora_worker.py publish --video-url <raw mp4> --caption-file <caption.txt> --title "<short title>" --id <date-ticker-pnlsol>`. It posts TikTok and Instagram Reels through Buffer and YouTube Shorts through the Make webhook, waits for each, and prints the three links. Run it **once**. If it fails, do not re-run it blindly: check which platforms already have a post (the output lists them) so nothing is posted twice.
 
 ## 5. Report to the owner
-Run the Make scenario **"NEXORA | Gửi kết quả → @Nexora222_bot"** (`scenarios_run`, responsive) with these inputs:
-- `chat_id`: the job's `chat_id`
-- `photo_url`: raw URL of the PnL PNG
-- `caption`: the Telegram caption from SKILL.md section 8, filled with this trade's numbers, ≤ 1024 characters
-- `text`: the job key, the 3 post links (TikTok, Instagram, YouTube) and the raw video URL
-
-Then set the job to `status: done`, put the links in `result`, and set `updated`.
+1. `python3 nexora_worker.py report-photo <raw PnL url> <telegram_caption.txt>`, using the Telegram caption template from SKILL.md section 8 filled with this trade, ≤ 1024 characters.
+2. `python3 nexora_worker.py report-text <file>` with "✅ Xong <job key>", the TikTok, Instagram and YouTube links, and the raw video URL.
+3. `python3 nexora_worker.py update <job key> done "<the three links>"`.
 
 ## 6. Errors
-If any step fails after the job was marked `processing`:
-1. Set it to `error` with a one-line reason in `result`.
-2. Send the owner a message through the same sender scenario (text only).
+If any step fails after the job was claimed:
+1. `update <key> error "<one-line reason>"`.
+2. `report-text` the reason to the owner.
 
-Never leave a job in `processing`.
+Never leave a job in `processing`. Handle at most one job per run; the next run picks up the next one.

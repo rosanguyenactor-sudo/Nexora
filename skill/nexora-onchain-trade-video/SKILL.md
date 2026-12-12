@@ -41,14 +41,13 @@ Every video and PnL card carries the Nexora AI mark: a squircle with a violet �
 - **Colours:** violet `#5b21b6 → #2a0b6b → #0b1633`, neon green `#14f195`, nodes `#8b5cf6`. Wordmark: Sora 800, "NEXORA" white or ink `#140b2e`, "AI" green (`#059669` on light backgrounds).
 
 ## 1. Data
-Fetch the data through these Make scenarios:
-- **`AI Ops - public API fetch (read only)`** (GET):
-  - DexScreener pair: `api.dexscreener.com/latest/dex/pairs/solana/<pair>`
-  - GeckoTerminal 5-minute OHLCV
-- **`AI Ops - Solana RPC POST (read only)`**, in this order:
+Fetch the data directly with curl. The cloud environment "Nexora" allows these hosts. In a chat session that has the Make connector, the read-only Make scenarios `AI Ops - public API fetch (read only)` and `AI Ops - Solana RPC POST (read only)` return the same data.
+- **DexScreener pair:** `https://api.dexscreener.com/latest/dex/pairs/solana/<pair>`
+- **GeckoTerminal 5-minute OHLCV:** `https://api.geckoterminal.com/api/v2/networks/solana/pools/<pair>/ohlcv/minute?aggregate=5&limit=1000`. It answers HTTP 429 when called too fast: wait about 30 s and retry.
+- **Solana RPC:** POST JSON-RPC to `https://api.mainnet-beta.solana.com`, in this order:
   1. getTokenAccountsByOwner
   2. getSignaturesForAddress on the token account
-  3. getTransaction, 4 per batch
+  3. getTransaction, 4 per batch with a short pause between batches (the public RPC rate-limits)
   4. getAccountInfo on the mint
 
 For each trade, store: signature, blockTime, wallet SOL before and after, token balance after.
@@ -215,18 +214,15 @@ node render_pnl.mjs --logo assets/token_<x>.png --symbol <X> --out pnl.png
 1. **Store the media:** commit the MP4 and the PNG to `rosanguyenactor-sudo/Nexora` as `videos/<date>-<ticker>-<pnl>sol.mp4` and `pnl/<date>-<ticker>.png`, then push the media branch.
    - Use the `raw.githubusercontent.com/...` URL as the public file URL.
    - Cloud sessions cannot create GitHub releases (HTTP 403).
-2. **TikTok and Instagram Reels:** post through Buffer, organization "My Organization".
-   1. Call `upload_asset` with the raw URL.
-   2. Call `create_post` with `mode: shareNow`, once per channel:
-      - TikTok `nexora.aisol`: set a title and `isAiGenerated: true`.
-      - Instagram `pumpmeme.crypto`: type reel, `shouldShareToFeed: true`.
-   3. Poll `get_post` until the status is `sent`, then read `externalLink`.
-3. **YouTube Shorts:** POST JSON to the Make webhook of scenario `NEXORA | Webhook → YouTube Shorts`.
-   - **Payload:** `{id, video_url, title (≤100 chars, incl. #Shorts), caption, hashtags[], visibility:"public", platforms:["youtube"]}`.
-   - **Filter:** it accepts only URLs under `github.com/rosanguyenactor-sudo/Nexora/releases/download/` or `raw.githubusercontent.com/rosanguyenactor-sudo/Nexora/`.
-   - **Do not use `scenarios_run`:** it does not feed the webhook trigger and runs a single empty operation.
-   - **Response:** `{"youtube":{"url":"https://www.youtube.com/shorts/<id>"}}`.
-4. **PnL and caption:** send them only to the user's task bot on Telegram, @Nexora222_bot, through the Make Telegram connection for that bot. **Never post to the channel**: the user posts there themselves.
+2. **Post with `telegram/nexora_worker.py publish --video-url <raw mp4> --caption-file <txt> --title <title>`.** No connector is needed.
+   - **TikTok `nexora.aisol` and Instagram `pumpmeme.crypto`:** the script calls Buffer's GraphQL API at `https://api.buffer.com` (`createPost`, `mode: shareNow`, `needsApproval: false`, video by URL). TikTok gets a title and `isAiGenerated: true`; Instagram is a reel with `shouldShareToFeed: true`.
+     - The Buffer API key is a network secret on the environment for `api.buffer.com`; the proxy injects it, so the script sends no Authorization header.
+     - The script polls each post until `sent` and prints `externalLink`.
+   - **YouTube Shorts:** it POSTs `{id, video_url, title (≤100 chars, ends with #Shorts), caption, hashtags[], visibility:"public", platforms:["youtube"]}` to the Make webhook of scenario `NEXORA | Webhook → YouTube Shorts`. That webhook accepts only `raw.githubusercontent.com/rosanguyenactor-sudo/Nexora/` URLs and returns `{"youtube":{"url":"https://www.youtube.com/shorts/<id>"}}`.
+   - `--draft` creates Buffer drafts, checks them, deletes them and skips YouTube: use it to test.
+   - In a chat session with the Buffer connector you can post the same way with `upload_asset` + `create_post`. Do not post twice.
+3. **Do not rely on the old Make scenario 7415012 (GitHub push → Buffer).** Its GraphQL request misses `needsApproval` and uses a fragment type that does not exist, so it never created a post. Two of its channel IDs are not in the organization.
+4. **PnL and caption:** send them only to the user's task bot on Telegram, @Nexora222_bot (`nexora_worker.py report-photo` / `report-text`, which can only reach the owner's chat). **Never post to the channel**: the user posts there themselves.
 5. **Social caption:** include
    - the result and the $TICKER buy and sell MC;
    - the hold time;
@@ -240,9 +236,10 @@ node render_pnl.mjs --logo assets/token_<x>.png --symbol <X> --out pnl.png
 |---|---|
 | Job queue | Make data store **226103** "NEXORA — /wallet jobs". Record `owner` = owner chat ID + state (`idle` / `awaiting_input`); records `job_<YYYYMMDD-HHmmss>` = jobs (`queued` → `processing` → `done` / `error`) |
 | Intake | Make scenario **7417349** "NEXORA \| Telegram @Nexora222_bot → /wallet (nhận việc)" (Telegram connection 12816273, hook 3176984), built by `telegram/build_blueprints.py <conn> <hook>` |
-| Report back | Make scenario **7417336** "NEXORA \| Gửi kết quả → @Nexora222_bot" (on-demand inputs: chat_id, photo_url, caption, text) |
+| Worker API | Make scenario **7417526** "NEXORA \| Worker API" on custom webhook **3177052**, built by `telegram/build_worker_api.py <conn> <hook> <token>`. Actions: `ping`, `claim` (oldest `queued` job → `processing`, returned), `update` (processing / done / error), `report_photo`, `report_text` (owner chat only). A wrong token gets HTTP 403. The webhook URL and token live only in the scheduled task's prompt, never in this repo |
+| Report back (chat sessions) | Make scenario **7417336** "NEXORA \| Gửi kết quả → @Nexora222_bot" (on-demand inputs: chat_id, photo_url, caption, text) |
 | Command menu | Make scenario **7417324** "đăng ký menu lệnh" (setMyCommands: /wallet, /status, /help), run once |
-| Worker | Claude Code scheduled task `trig_01NB4oRKCaNJbX7fzCDXLD8G`, hourly at :38, fresh session; prompt = `telegram/WORKER.md`. It needs the Make and Buffer connectors attached in the routine settings |
+| Worker | Claude Code scheduled task, hourly, fresh session in the cloud environment **"Nexora"** (allows api.dexscreener.com, api.geckoterminal.com, api.mainnet-beta.solana.com, cdn/dd.dexscreener.com, hook.us2.make.com; Buffer key saved as a network secret for api.buffer.com). It needs **no connector**: queue and Telegram through the Worker API, posts through `telegram/nexora_worker.py`, code and media through this repo. Steps: `telegram/WORKER.md` |
 
 **Commands:**
 - `/wallet <link> <wallet>`: queues a job in one message.

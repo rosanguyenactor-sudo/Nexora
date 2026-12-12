@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Helper for the hourly /wallet worker. It needs no claude.ai connector:
+
+- job queue and Telegram reports go through the Make webhook "NEXORA | Worker API";
+- TikTok and Instagram Reels are posted with Buffer's GraphQL API (https://api.buffer.com);
+- YouTube Shorts are posted through the Make webhook "NEXORA | Webhook → YouTube Shorts".
+
+Secrets never live in this public repository. The scheduled task's prompt exports them:
+    NEXORA_WORKER_API    Make webhook URL of "NEXORA | Worker API"
+    NEXORA_WORKER_TOKEN  shared token checked by that scenario
+    NEXORA_YT_HOOK       Make webhook URL of "NEXORA | Webhook → YouTube Shorts"
+The Buffer API key is stored on the cloud environment as a network secret for api.buffer.com:
+the proxy adds it to every request, so this script sends no Authorization header.
+
+Usage:
+    nexora_worker.py claim
+    nexora_worker.py update <job_key> <processing|done|error> <result text>
+    nexora_worker.py report-text <file|->
+    nexora_worker.py report-photo <raw PNG url> <caption file>
+    nexora_worker.py publish --video-url <raw mp4 url> --caption-file <txt> --title <text> [--id <slug>] [--draft]
+
+`publish --draft` creates Buffer drafts (nothing goes public), checks they were accepted, deletes them
+and skips YouTube. Use it to test the pipeline.
+"""
+import argparse, json, os, subprocess, sys, time
+
+RAW_PREFIX = 'https://raw.githubusercontent.com/rosanguyenactor-sudo/'
+BUFFER = 'https://api.buffer.com'
+TIKTOK = '6ae71290e29c69a17125bdd6'      # nexora.aisol
+INSTAGRAM = '6b1d2d295ead0a865da7acd5'   # pumpmeme.crypto
+HASHTAGS = ['solana', 'memecoin', 'crypto', 'aitrading', 'nexoraai']
+
+
+def post_json(url, payload, timeout=180):
+    r = subprocess.run(['curl', '-sS', '--max-time', str(timeout), '-H', 'content-type: application/json',
+                        '--data-binary', '@-', '-w', '\n%{http_code}', url],
+                       input=json.dumps(payload).encode(), capture_output=True)
+    out = r.stdout.decode(errors='replace').rsplit('\n', 1)
+    body, code = (out[0], out[1]) if len(out) == 2 else (out[0], '000')
+    if r.returncode:
+        raise SystemExit(f'curl failed ({r.returncode}) for {url}: {r.stderr.decode(errors="replace")}')
+    try:
+        return int(code), json.loads(body)
+    except ValueError:
+        return int(code), {'raw': body}
+
+
+def env(name):
+    v = os.environ.get(name)
+    if not v:
+        raise SystemExit(f'{name} is not set (the scheduled task prompt exports it)')
+    return v
+
+
+def api(action, **fields):
+    code, res = post_json(env('NEXORA_WORKER_API'), {'token': env('NEXORA_WORKER_TOKEN'), 'action': action, **fields})
+    if code != 200 or not res.get('ok'):
+        raise SystemExit(f'worker API {action} failed: HTTP {code} {res}')
+    return res
+
+
+def gql(query, variables=None):
+    code, res = post_json(BUFFER, {'query': query, 'variables': variables or {}})
+    if code != 200 or res.get('errors'):
+        raise SystemExit(f'Buffer API error: HTTP {code} {res}')
+    return res['data']
+
+
+CREATE = ('mutation($input: CreatePostInput!){ createPost(input:$input){ __typename '
+          '... on PostActionSuccess { post { id status } } ... on InvalidInputError { message } '
+          '... on UnexpectedError { message } ... on UnauthorizedError { message } ... on LimitReachedError { message } '
+          '... on RestProxyError { message } ... on NotFoundError { message } } }')
+GET = 'query($id: PostId!){ post(input:{id:$id}){ id status externalLink error{ message } } }'
+DELETE = 'mutation($id: PostId!){ deletePost(input:{id:$id}){ __typename } }'
+
+
+def buffer_post(channel, text, video_url, metadata, draft):
+    inp = {'channelId': channel, 'schedulingType': 'automatic', 'needsApproval': False, 'text': text,
+           'assets': [{'video': {'url': video_url}}], 'metadata': metadata,
+           'mode': 'addToQueue' if draft else 'shareNow'}
+    if draft:
+        inp['saveToDraft'] = True
+    res = gql(CREATE, {'input': inp})['createPost']
+    if res['__typename'] != 'PostActionSuccess':
+        raise SystemExit(f'Buffer refused the post on {channel}: {res}')
+    return res['post']
+
+
+def wait_sent(post_id, timeout=900):
+    t0 = time.time()
+    while True:
+        p = gql(GET, {'id': post_id})['post']
+        if p['status'] in ('sent', 'error') or time.time() - t0 > timeout:
+            return p
+        time.sleep(20)
+
+
+def publish(a):
+    if not a.video_url.startswith(RAW_PREFIX):
+        raise SystemExit('video URL must be a raw.githubusercontent.com URL of the Nexora repo')
+    caption = open(a.caption_file, encoding='utf-8').read().strip()
+    title = a.title.strip()
+    out = {}
+    posts = {
+        'tiktok': buffer_post(TIKTOK, caption, a.video_url,
+                              {'tiktok': {'title': title[:90], 'isAiGenerated': True}}, a.draft),
+        'instagram': buffer_post(INSTAGRAM, caption, a.video_url,
+                                 {'instagram': {'type': 'reel', 'shouldShareToFeed': True}}, a.draft),
+    }
+    for name, p in posts.items():
+        if a.draft:
+            gql(DELETE, {'id': p['id']})
+            out[name] = {'id': p['id'], 'status': p['status'] + ' (draft deleted)'}
+        else:
+            s = wait_sent(p['id'])
+            out[name] = {'id': s['id'], 'status': s['status'], 'link': s.get('externalLink'),
+                         'error': (s.get('error') or {}).get('message')}
+    if not a.draft:
+        yt_title = title if title.endswith('#Shorts') else f'{title} #Shorts'
+        if len(yt_title) > 100:
+            yt_title = title[:100 - len(' #Shorts')].rstrip() + ' #Shorts'
+        code, res = post_json(env('NEXORA_YT_HOOK'), {
+            'id': a.id or os.path.splitext(os.path.basename(a.video_url))[0], 'video_url': a.video_url,
+            'title': yt_title, 'caption': caption + '\n\n#Shorts', 'hashtags': HASHTAGS + ['Shorts'],
+            'visibility': 'public', 'platforms': ['youtube']}, timeout=600)
+        out['youtube'] = {'url': (res.get('youtube') or {}).get('url'), 'http': code,
+                          **({} if (res.get('youtube') or {}).get('url') else {'response': res})}
+    print(json.dumps(out, ensure_ascii=False, indent=1))
+    failed = [k for k, v in out.items() if (v.get('status') not in ('sent',) and k != 'youtube' and not a.draft)
+              or (k == 'youtube' and not v.get('url'))]
+    if failed:
+        raise SystemExit(f'not published on: {", ".join(failed)}')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    sub.add_parser('claim')
+    u = sub.add_parser('update'); u.add_argument('key'); u.add_argument('status', choices=['processing', 'done', 'error']); u.add_argument('result')
+    t = sub.add_parser('report-text'); t.add_argument('file')
+    ph = sub.add_parser('report-photo'); ph.add_argument('photo_url'); ph.add_argument('caption_file')
+    p = sub.add_parser('publish')
+    p.add_argument('--video-url', required=True); p.add_argument('--caption-file', required=True)
+    p.add_argument('--title', required=True); p.add_argument('--id'); p.add_argument('--draft', action='store_true')
+    a = ap.parse_args()
+
+    if a.cmd == 'claim':
+        print(json.dumps(api('claim').get('job'), ensure_ascii=False))
+    elif a.cmd == 'update':
+        print(json.dumps(api('update', key=a.key, status=a.status, result=a.result)))
+    elif a.cmd == 'report-text':
+        text = sys.stdin.read() if a.file == '-' else open(a.file, encoding='utf-8').read()
+        print(json.dumps(api('report_text', text=text.strip()[:4000])))
+    elif a.cmd == 'report-photo':
+        if not a.photo_url.startswith(RAW_PREFIX):
+            raise SystemExit('photo URL must be a raw.githubusercontent.com URL of the Nexora repo')
+        cap = open(a.caption_file, encoding='utf-8').read().strip()
+        if len(cap) > 1024:
+            raise SystemExit(f'caption is {len(cap)} characters; Telegram allows 1024')
+        print(json.dumps(api('report_photo', photo_url=a.photo_url, caption=cap)))
+    elif a.cmd == 'publish':
+        publish(a)
+
+
+if __name__ == '__main__':
+    main()
