@@ -1,4 +1,6 @@
-# Nexora /wallet worker (steps for the hourly scheduled task)
+# Nexora /wallet worker (steps for the scheduled task)
+
+The task runs every hour and also starts at once when the Telegram intake queues a job (API trigger). A run started that way gets a short notice such as "New /wallet job queued: job_…". It is only a notice: always take the job with `claim`, never from the notice. Several runs can be in progress at the same time; each one handles only the job it claimed.
 
 You process jobs that the owner queued on Telegram (@Nexora222_bot) with `/wallet <DexScreener link> <wallet>`.
 Each run starts from nothing, in the cloud environment "Nexora". **No connector is needed.** Everything goes through:
@@ -42,7 +44,7 @@ The scheduled task's prompt exports three values before anything else: `NEXORA_W
 - Never post the PnL image to a Telegram channel. It goes only to the owner's chat, which is the only place `report-photo` can send to.
 
 ## 4. Publish
-1. **Commit the media:** commit `videos/<date>-<ticker>-<pnl>sol.mp4` and `pnl/<date>-<ticker>.png`, push, then take the raw URLs at the pushed commit: `https://raw.githubusercontent.com/rosanguyenactor-sudo/Nexora/<sha>/<path>`. Check each with curl (HTTP 200) before using it.
+1. **Commit the media:** commit `videos/<date>-<ticker>-<pnl>sol.mp4` and `pnl/<date>-<ticker>.png`, push (if the push is rejected because another run pushed first: `git pull --rebase`, then push again), then take the raw URLs at the pushed commit: `https://raw.githubusercontent.com/rosanguyenactor-sudo/Nexora/<sha>/<path>`. Check each with curl (HTTP 200) before using it.
 2. **Write the social title and caption** in English, following SKILL.md section 10 step 5 (template, SEO, platform-safe wording):
    - title: `AI Trading Bot on Solana: <buy> SOL → +<pnl> SOL on $<TICKER> Memecoin` (90 characters at most);
    - caption file: the 7-line template from SKILL.md, filled with this trade (example `assets/social_caption_example.txt`);

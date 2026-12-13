@@ -3,7 +3,9 @@
     python3 build_blueprints.py <telegram_connection_id> <telegram_hook_id>
 
 Writes intake.json, sender.json, set_commands.json next to this file.
-- intake:       Telegram Watch Updates → parse /wallet <dexscreener link> <wallet> → queue a job in the data store → reply.
+- intake:       Telegram Watch Updates → parse /wallet <dexscreener link> <wallet> → queue a job in the data store → reply
+                → (with a fire keychain) start the worker task at once through its API trigger.
+Usage: build_blueprints.py <telegram connection id> <telegram hook id> [<fire keychain id>]
 - sender:       on-demand: send the PnL photo + caption and a text message to a chat (used by the worker to report results).
 - set_commands: on-demand: registers /wallet, /status, /help in the bot's command menu (setMyCommands)
                 and sends the owner the persistent /wallet button keyboard.
@@ -13,6 +15,10 @@ import json, os, sys
 
 CONN = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 HOOK = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+# Optional: Make keychain (API key, header "Authorization: Bearer <token>") holding the API-trigger token of the
+# Claude Code scheduled task "Nexora /wallet worker". With it, every queued job starts the worker at once.
+FIRE_KEY = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+FIRE_URL = 'https://api.anthropic.com/v1/claude_code/routines/trig_01PtWgnUuXfeAPYhGNQbB9A9/fire'
 DS = 226103                      # data store "NEXORA — /wallet jobs"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -60,18 +66,44 @@ HELP = ('🤖 Nexora AI · bot giao việc\n\n'
         '→ Claude làm video on-chain + ảnh PnL, đăng TikTok · Instagram · YouTube và gửi PnL + caption về đây.\n\n'
         '/status: xem các việc đang chờ.')
 
+def fire(mid, key_ref):
+    """Start the worker task now (Claude Code API trigger). 4xx/5xx do not stop the route; a network error skips the rest."""
+    return {'id': mid, 'module': 'http:MakeRequest', 'version': 4,
+            'parameters': {'authenticationType': 'apiKey', 'apiKeyKeychain': FIRE_KEY},
+            'mapper': {'url': FIRE_URL, 'method': 'post',
+                       'headers': [{'name': 'anthropic-beta', 'value': 'experimental-cc-routine-2026-04-01'},
+                                   {'name': 'anthropic-version', 'value': '2023-06-01'}],
+                       'contentType': 'json', 'inputMethod': 'jsonString',
+                       'jsonStringBodyContent': '{"text": "New /wallet job queued: ' + key_ref + '"}',
+                       'parseResponse': True, 'stopOnHttpError': False, 'timeout': 30, 'allowRedirects': True,
+                       'shareCookies': False, 'requestCompressedContent': True},
+            'onerror': [{'id': mid + 2, 'module': 'builtin:Ignore', 'version': 1, 'metadata': {'designer': {'x': 0, 'y': 0}}}],
+            'metadata': {'designer': {'x': 0, 'y': 0}}}
+
 def job_route(first_id, flt, name):
     key = 'job_{{formatDate(now; "YYYYMMDD-HHmmss")}}'
-    return {'flow': [
+    key_ref = f'{{{{{first_id}.key}}}}'
+    head = f'✅ Đã nhận việc {key_ref}\n💎 Cặp: {PAIR_URL}\n👛 Ví: {WALLET}\n\n'
+    flow = [
         put(first_id, key, {'chat_id': CHAT, 'status': 'queued', 'pair_url': PAIR_URL, 'wallet': WALLET,
                             'request_text': TEXT, 'message_id': MID, 'created': '{{now}}', 'updated': '{{now}}', 'result': ''},
             overwrite=False, flt={'name': name, 'conditions': flt}),
         put(first_id + 1, 'owner', {'chat_id': CHAT, 'status': 'idle', 'updated': '{{now}}'}),
-        reply(first_id + 2,
-              f'✅ Đã nhận việc {{{{{first_id}.key}}}}\n💎 Cặp: {PAIR_URL}\n👛 Ví: {WALLET}\n\n'
+    ]
+    if not FIRE_KEY:
+        flow.append(reply(first_id + 2, head +
               '⏳ Claude sẽ làm video + ảnh PnL và đăng TikTok · Instagram · YouTube trong khoảng 1 giờ. '
-              'Kết quả (link bài đăng, ảnh PnL, caption) sẽ gửi lại ở đây.'),
-    ]}
+              'Kết quả (link bài đăng, ảnh PnL, caption) sẽ gửi lại ở đây.'))
+        return {'flow': flow}
+    fid = first_id + 5
+    flow += [
+        reply(first_id + 2, head + '⚙️ Đang khởi động Claude làm video + ảnh PnL và đăng TikTok · Instagram · YouTube. '
+                                   'Kết quả (link bài đăng, ảnh PnL, caption) sẽ gửi lại ở đây.'),
+        fire(fid, key_ref),
+        reply(fid + 1, f'{{{{if({fid}.statusCode < 300; "🚀 Claude đã bắt đầu làm việc này ngay."; '
+                       '"⚠️ Chưa khởi động ngay được. Việc vẫn nằm trong hàng đợi, Claude sẽ làm ở lượt kiểm tra hằng giờ tiếp theo.")}}'),
+    ]
+    return {'flow': flow}
 
 routes = [
     # /start, bot not claimed yet → this chat becomes the owner
@@ -100,7 +132,7 @@ routes = [
                         [IS_OWNER, NOT_CMD, c(OSTATE, 'text:equal', 'awaiting_input'), c(PAIR, 'notexist')],
                         [IS_OWNER, NOT_CMD, c(OSTATE, 'text:equal', 'awaiting_input'), c(WALLET, 'notexist')]]})]},
     # owner: /status → the worker answers on its next run; here we only acknowledge
-    {'flow': [reply(70, '📋 Việc đang chờ và kết quả gần nhất: Claude kiểm tra hàng đợi mỗi giờ và báo về đây khi xong từng việc.',
+    {'flow': [reply(70, '📋 Việc mới được chạy ngay khi bạn giao; Claude cũng kiểm tra hàng đợi mỗi giờ và báo về đây khi xong từng việc.',
                     {'name': 'chủ: /status', 'conditions': [[IS_OWNER, c(TEXT, 'text:startwith:ci', '/status')]]})]},
     # owner: anything else while idle → help
     {'flow': [reply(80, HELP, {'name': 'chủ: tin nhắn khác', 'conditions': [[
