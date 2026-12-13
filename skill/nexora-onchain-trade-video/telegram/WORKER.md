@@ -13,14 +13,17 @@ Write to the owner in Vietnamese. On-screen video text stays in English.
 The scheduled task's prompt exports three values before anything else: `NEXORA_WORKER_API`, `NEXORA_WORKER_TOKEN` and `NEXORA_YT_HOOK`. They are secrets: never commit them, print them in a report, or send them anywhere else. The Buffer API key is injected by the network proxy for api.buffer.com; you never see it.
 
 ## 0. Get the code (cheap)
-`git clone --depth 1 -b claude/nexora-media-skill https://github.com/rosanguyenactor-sudo/nexora.git` (public, read-only clone). The helper is `skill/nexora-onchain-trade-video/telegram/nexora_worker.py`.
+The repository `rosanguyenactor-sudo/Nexora` is attached to the scheduled task (its **Repository** row), so it is cloned at the start of every run with push access to `claude/` branches; the run usually starts inside that clone. Use it:
+`git fetch origin claude/nexora-media-skill && git checkout -B claude/nexora-media-skill FETCH_HEAD`
+Only if no clone of it is present, clone it yourself: `git clone -b claude/nexora-media-skill https://github.com/rosanguyenactor-sudo/Nexora.git` (read-only when the repository is not attached). There is no `add_repo` tool in a scheduled run. The helper is `skill/nexora-onchain-trade-video/telegram/nexora_worker.py`.
 
 ## 1. Pick a job
 1. `python3 nexora_worker.py claim`. It prints the job as JSON, or `null`. Claiming already sets the job to `processing`.
 2. If it prints `null`, end the run right away: render nothing, push nothing, send nothing.
+3. **Right after the claim, before any rendering:** `python3 nexora_worker.py check-push`. It tries a dry-run push to `claude/nexora-media-skill`. If it exits 1, the repository is not attached: run `update <key> error "no push access: repository not attached to the task"`, send the owner its `fix` text with `report-text`, and end the run. Do not render.
 
 ## 2. Make the video and the PnL
-1. Get push access: `add_repo` owner `rosanguyenactor-sudo`, repo `nexora`, access `push`, then push to branch `claude/nexora-media-skill` of that clone.
+1. Push media only to branch `claude/nexora-media-skill` of that clone.
 2. Read `skill/nexora-onchain-trade-video/SKILL.md` and follow sections 0–9 exactly: logo, data, timeline, layout, type, 3D, audio, PnL, render/QA.
 3. Work in a copy of the skill folder.
 4. Build a new `data.js` from on-chain data fetched in this run (SKILL.md section 1: DexScreener, GeckoTerminal, Solana RPC with curl).

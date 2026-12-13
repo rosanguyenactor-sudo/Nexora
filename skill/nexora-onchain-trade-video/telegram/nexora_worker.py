@@ -14,6 +14,7 @@ the proxy adds it to every request, so this script sends no Authorization header
 
 Usage:
     nexora_worker.py claim
+    nexora_worker.py check-push        (right after claim: can this run push media? exit 1 if not)
     nexora_worker.py update <job_key> <processing|done|error> <result text>
     nexora_worker.py report-text <file|->
     nexora_worker.py report-photo <raw PNG url> <caption file>   (HTML caption: SKILL.md section 8)
@@ -134,6 +135,25 @@ def wait_sent(post_id, timeout=900):
         time.sleep(20)
 
 
+MEDIA_BRANCH = 'claude/nexora-media-skill'
+NO_PUSH_HELP = ('Repo chưa được gắn vào tác vụ nên không push được media. Sửa: claude.ai/code/routines → tác vụ '
+                '"Nexora /wallet worker" → Edit → Repository → chọn rosanguyenactor-sudo/Nexora → Save changes, '
+                'rồi gửi lại /wallet.')
+
+
+def check_push(a):
+    """Fail fast, before any rendering, when this run cannot push media to the repo."""
+    repo = subprocess.run(['git', '-C', os.path.dirname(os.path.abspath(__file__)), 'rev-parse', '--show-toplevel'],
+                          capture_output=True, text=True).stdout.strip()
+    r = subprocess.run(['git', '-C', repo or '.', 'push', '--dry-run', 'origin', f'HEAD:refs/heads/{MEDIA_BRANCH}'],
+                       capture_output=True, text=True)
+    if r.returncode:
+        print(json.dumps({'push': 'denied', 'detail': (r.stderr or r.stdout).strip()[-300:], 'fix': NO_PUSH_HELP},
+                         ensure_ascii=False, indent=1))
+        raise SystemExit(1)
+    print(json.dumps({'push': 'ok', 'repo': repo, 'branch': MEDIA_BRANCH}))
+
+
 def publish(a):
     if not a.video_url.startswith(RAW_PREFIX):
         raise SystemExit('video URL must be a raw.githubusercontent.com URL of the Nexora repo')
@@ -178,6 +198,7 @@ def main():
     sub.add_parser('claim')
     u = sub.add_parser('update'); u.add_argument('key'); u.add_argument('status', choices=['processing', 'done', 'error']); u.add_argument('result')
     t = sub.add_parser('report-text'); t.add_argument('file')
+    sub.add_parser('check-push')
     ph = sub.add_parser('report-photo'); ph.add_argument('photo_url'); ph.add_argument('caption_file')
     p = sub.add_parser('publish')
     p.add_argument('--video-url', required=True); p.add_argument('--caption-file', required=True)
@@ -199,6 +220,8 @@ def main():
         if len(cap) > 1024:
             raise SystemExit(f'caption is {len(cap)} characters; Telegram allows 1024')
         print(json.dumps(api('report_photo', photo_url=a.photo_url, caption=cap, parse_mode=html_mode(cap))))
+    elif a.cmd == 'check-push':
+        check_push(a)
     elif a.cmd == 'publish':
         publish(a)
 
