@@ -35,7 +35,8 @@ def c(a, o, b=None):
 IS_OWNER = c(CHAT, 'text:equal', OWNER)
 IS_WALLET = c(TEXT, 'text:startwith:ci', '/wallet')
 NOT_CMD = c(TEXT, 'text:notstartwith', '/')
-HAS_BOTH = [c(PAIR, 'exist'), c(WALLET, 'exist')]
+HAS_BOTH = [c(PAIR, 'exist'), c(WALLET, 'exist'), c(WALLET, 'text:notequal', PAIR)]
+SAME = c(WALLET, 'text:equal', PAIR)   # the pair address was taken as the wallet
 
 # Persistent reply keyboard shown under the owner's chat: tapping a button sends its text as a message.
 KEYBOARD = json.dumps({'keyboard': [[{'text': '/wallet'}], [{'text': '/status'}, {'text': '/help'}]],
@@ -120,8 +121,8 @@ routes = [
     # owner: /wallet without both → wait for the next message
     {'flow': [
         put(40, 'owner', {'chat_id': CHAT, 'status': 'awaiting_input', 'updated': '{{now}}'},
-            flt={'name': '/wallet thiếu link hoặc ví', 'conditions': [[IS_OWNER, IS_WALLET, c(PAIR, 'notexist')], [IS_OWNER, IS_WALLET, c(WALLET, 'notexist')]]}),
-        reply(41, '📩 Gửi cho tôi link DexScreener và địa chỉ ví (cùng một tin nhắn), ví dụ:\n'
+            flt={'name': '/wallet thiếu link hoặc ví', 'conditions': [[IS_OWNER, IS_WALLET, c(PAIR, 'notexist')], [IS_OWNER, IS_WALLET, c(WALLET, 'notexist')], [IS_OWNER, IS_WALLET, SAME]]}),
+        reply(41, '📩 Gửi cho tôi link DexScreener và địa chỉ ví (hoặc link Solscan của ví) trong cùng một tin nhắn, ví dụ:\n'
                   'https://dexscreener.com/solana/<pair> <địa chỉ ví>'),
     ]},
     # owner: follow-up message after /wallet
@@ -130,9 +131,10 @@ routes = [
     {'flow': [reply(60, '⚠️ Chưa đọc được đủ link DexScreener (dexscreener.com/solana/…) và địa chỉ ví Solana. Gửi lại giúp tôi nhé.',
                     {'name': 'chủ: tin nhắn sau /wallet còn thiếu', 'conditions': [
                         [IS_OWNER, NOT_CMD, c(OSTATE, 'text:equal', 'awaiting_input'), c(PAIR, 'notexist')],
-                        [IS_OWNER, NOT_CMD, c(OSTATE, 'text:equal', 'awaiting_input'), c(WALLET, 'notexist')]]})]},
+                        [IS_OWNER, NOT_CMD, c(OSTATE, 'text:equal', 'awaiting_input'), c(WALLET, 'notexist')],
+                        [IS_OWNER, NOT_CMD, c(OSTATE, 'text:equal', 'awaiting_input'), SAME]]})]},
     # owner: /status → the worker answers on its next run; here we only acknowledge
-    {'flow': [reply(70, '📋 Việc mới được chạy ngay khi bạn giao; Claude cũng kiểm tra hàng đợi mỗi giờ và báo về đây khi xong từng việc.',
+    {'flow': [reply(70, '📋 Claude làm các việc theo thứ tự trong hàng đợi và báo về đây khi xong từng việc.',
                     {'name': 'chủ: /status', 'conditions': [[IS_OWNER, c(TEXT, 'text:startwith:ci', '/status')]]})]},
     # owner: anything else while idle → help
     {'flow': [reply(80, HELP, {'name': 'chủ: tin nhắn khác', 'conditions': [[
@@ -152,9 +154,9 @@ intake = {
                         'sensitive': False, 'multiline': False, 'singleline': False, 'continueWhenNoRes': True},
          'mapper': {'text': TEXT}, 'metadata': {'designer': {'x': 300, 'y': 0}}},
         {'id': 4, 'module': 'regexp:Parser', 'version': 1,
-         'parameters': {'pattern': '(?<![1-9A-HJ-NP-Za-km-z])(?<wallet>[1-9A-HJ-NP-Za-km-z]{32,44})(?![1-9A-HJ-NP-Za-km-z])', 'global': False,
+         'parameters': {'pattern': '(?:solscan\\.io/(?:account|address)/|explorer\\.solana\\.com/address/|gmgn\\.ai/sol/address/|(?<![1-9A-HJ-NP-Za-km-z/]))(?<wallet>[1-9A-HJ-NP-Za-km-z]{32,44})(?![1-9A-HJ-NP-Za-km-z])', 'global': False,
                         'sensitive': True, 'multiline': False, 'singleline': False, 'continueWhenNoRes': True},
-         'mapper': {'text': '{{replace(1.message.text; /https?:\\/\\/\\S+/g; " ")}}'}, 'metadata': {'designer': {'x': 600, 'y': 0}}},
+         'mapper': {'text': TEXT}, 'metadata': {'designer': {'x': 600, 'y': 0}}},
         {'id': 5, 'module': 'datastore:GetRecord', 'version': 1, 'parameters': {'datastore': DS},
          'mapper': {'key': 'owner', 'returnWrapped': False}, 'metadata': {'designer': {'x': 900, 'y': 0}}},
         {'id': 6, 'module': 'builtin:BasicRouter', 'version': 1, 'mapper': None, 'routes': routes,
