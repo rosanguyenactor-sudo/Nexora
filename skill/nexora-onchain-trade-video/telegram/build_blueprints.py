@@ -4,8 +4,8 @@
 
 Writes intake.json, sender.json, set_commands.json next to this file.
 - intake:       Telegram Watch Updates → parse /wallet <dexscreener link> <wallet> → queue a job in the data store → reply
-                → (with a fire keychain) start the worker task at once through its API trigger.
-Usage: build_blueprints.py <telegram connection id> <telegram hook id> [<fire keychain id>]
+                → (with a fire connection) start the worker task at once through its API trigger.
+Usage: build_blueprints.py <telegram connection id> <telegram hook id> [<fire HTTP API-key connection id>]
 - sender:       on-demand: send the PnL photo + caption and a text message to a chat (used by the worker to report results).
 - set_commands: on-demand: registers /wallet, /status, /help in the bot's command menu (setMyCommands)
                 and sends the owner the persistent /wallet button keyboard.
@@ -15,9 +15,9 @@ import json, os, sys
 
 CONN = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 HOOK = int(sys.argv[2]) if len(sys.argv) > 2 else 0
-# Optional: Make keychain (API key, header "Authorization: Bearer <token>") holding the API-trigger token of the
-# Claude Code scheduled task "Nexora /wallet worker". With it, every queued job starts the worker at once.
-FIRE_KEY = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+# Optional: Make HTTP "API key" connection (header "Authorization: Bearer <token>") holding the API-trigger token of
+# the Claude Code scheduled task "Nexora /wallet worker". With it, every queued job starts the worker at once.
+FIRE_CONN = int(sys.argv[3]) if len(sys.argv) > 3 else 0
 FIRE_URL = 'https://api.anthropic.com/v1/claude_code/routines/trig_01PtWgnUuXfeAPYhGNQbB9A9/fire'
 DS = 226103                      # data store "NEXORA — /wallet jobs"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -70,7 +70,7 @@ HELP = ('🤖 Nexora AI · bot giao việc\n\n'
 def fire(mid, key_ref):
     """Start the worker task now (Claude Code API trigger). 4xx/5xx do not stop the route; a network error skips the rest."""
     return {'id': mid, 'module': 'http:MakeRequest', 'version': 4,
-            'parameters': {'authenticationType': 'apiKey', 'apiKeyKeychain': FIRE_KEY},
+            'parameters': {'authenticationType': 'apiKeyConnection', 'apiKeyAccount': FIRE_CONN},
             'mapper': {'url': FIRE_URL, 'method': 'post',
                        'headers': [{'name': 'anthropic-beta', 'value': 'experimental-cc-routine-2026-04-01'},
                                    {'name': 'anthropic-version', 'value': '2023-06-01'}],
@@ -91,7 +91,7 @@ def job_route(first_id, flt, name):
             overwrite=False, flt={'name': name, 'conditions': flt}),
         put(first_id + 1, 'owner', {'chat_id': CHAT, 'status': 'idle', 'updated': '{{now}}'}),
     ]
-    if not FIRE_KEY:
+    if not FIRE_CONN:
         flow.append(reply(first_id + 2, head +
               '⏳ Claude sẽ làm video + ảnh PnL và đăng TikTok · Instagram · YouTube trong khoảng 1 giờ. '
               'Kết quả (link bài đăng, ảnh PnL, caption) sẽ gửi lại ở đây.'))
