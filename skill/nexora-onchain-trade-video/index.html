@@ -421,7 +421,7 @@ function drawFeed(t, a) {
   }
   ctx.restore(); ctx.globalAlpha = a;
   ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(LP.x + 34, LP.y + 304); ctx.lineTo(LP.x + LP.w - 34, LP.y + 304); ctx.stroke();
-  txt(ctx, 'Wallet balance', LP.x + 34, LP.y + 366, FI(700, 30), C.mute);
+  txt(ctx, 'Trade balance', LP.x + 34, LP.y + 366, FI(700, 30), C.mute);
   const b = balanceAt(t);
   txt(ctx, nf(b, 4) + ' SOL', LP.x + LP.w - 34, LP.y + 372, FM(800, 58), b > TR[0].solBefore + .01 ? C.grn : C.ink, 'right');
   ctx.restore();

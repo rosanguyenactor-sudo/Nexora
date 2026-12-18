@@ -50,9 +50,9 @@ Fetch the data directly with curl. The cloud environment "Nexora" allows these h
   3. getTransaction, 4 per batch with a short pause between batches (the public RPC rate-limits)
   4. getAccountInfo on the mint
 
-For each trade, store: signature, blockTime, wallet SOL before and after, token balance after.
+Run `node trades.mjs <pair> <wallet> --out build/trades.json`. It does steps 1–3 and the checks, and gives each trade: side, signature, blockTime, SOL before and after, token balance after (`tokenAfter`, also as `beatAfter`), and the raw wallet balances.
 
-PnL = last SOL after − first SOL before. It must equal the sum of the trade deltas.
+**Only token ↔ SOL trades count.** A trade's SOL is the wallet's SOL change in that swap transaction (native + wSOL). PNL = TOTAL SELL − TOTAL BUY. SOL moved in or out of the wallet between trades is ignored. So `solBefore`/`solAfter` are the **trade balance**: the wallet's SOL before the first trade, then moved only by each trade. The raw on-chain balances stay in `walletSolBefore`/`walletSolAfter`. `trades.mjs` exits 1 (do not publish) if tokens moved without a SOL swap, the position is open, the pair is not priced in SOL, or the result is a loss.
 
 **Token logo:**
 1. Take `info.imageUrl` from the DexScreener pair (`https://cdn.dexscreener.com/cms/images/<id>?...`).
@@ -200,7 +200,7 @@ node render_pnl.mjs --logo assets/token_<x>.png --symbol <X> --out pnl.png
 - **Loop check:** diff the stills at `0` and at `DURATION`. The maximum pixel difference must be 0.
 
 **Before publishing, check that:**
-- the PnL equals the final minus the initial wallet SOL;
+- the PnL equals TOTAL SELL − TOTAL BUY from `trades.mjs`, and the trades in `data.js` are exactly its `trades`;
 - the signatures match `data.js`;
 - the drop lands on the first sell frame;
 - the first and last frames match;

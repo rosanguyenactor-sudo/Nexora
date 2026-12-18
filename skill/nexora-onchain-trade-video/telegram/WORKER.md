@@ -26,18 +26,20 @@ Only if no clone of it is present, clone it yourself: `git clone -b claude/nexor
 1. Push media only to branch `claude/nexora-media-skill` of that clone.
 2. Read `skill/nexora-onchain-trade-video/SKILL.md` and follow sections 0–9 exactly: logo, data, timeline, layout, type, 3D, audio, PnL, render/QA.
 3. Work in a copy of the skill folder.
-4. Build a new `data.js` from on-chain data fetched in this run (SKILL.md section 1: DexScreener, GeckoTerminal, Solana RPC with curl).
-5. Fetch the token logo from the pair's `info.imageUrl`.
-6. Adapt the per-token strings in `index.html` and `pnl.html`: ticker and name, swap-card amounts, card cells, date.
+4. Get the trades with `node trades.mjs <pair> <wallet> --out build/trades.json` (in the skill folder). It reads Solana RPC, keeps only token ↔ SOL swaps and prints the summary (TOTAL BUY, TOTAL SELL, PNL) and the `trades` array. Exit 1 means do not publish: report its `error`.
+5. Build a new `data.js` from that `trades` array plus DexScreener and GeckoTerminal data fetched in this run (SKILL.md section 1). Copy the trades as they are; do not add or re-sum them by hand.
+6. Fetch the token logo from the pair's `info.imageUrl`.
+7. Adapt the per-token strings in `index.html` and `pnl.html`: ticker and name, swap-card amounts, card cells, date.
 
 ## 3. Rules before publishing anything
-- Every number must come from on-chain balances fetched in this run.
-- Check that PnL = final SOL − initial SOL and that it equals the sum of the trade deltas.
+- Every number must come from on-chain data fetched in this run.
+- **Count only token ↔ SOL trades** (owner's rule, 2026-12-18). A trade's SOL is the wallet's own SOL change in that swap transaction (native SOL + wSOL). PNL = TOTAL SELL − TOTAL BUY. SOL the wallet sends out or receives between trades (withdrawals, sweeps, deposits) is ignored and is **not** a reason to stop. Do not compare PnL with the wallet's final − initial SOL.
+- `trades.mjs` already checks the rest: each transaction counted once, no tokens received or sent without a SOL swap, position closed, pair priced in SOL. The balance shown in the video is the trade balance (start balance moved only by the trades).
 - Do **not** publish if any of these is true:
   - the wallet has no trades on that pair;
   - the position is still open;
   - the net result is a loss;
-  - the data cannot be verified.
+  - the data cannot be verified (`trades.mjs` exits 1).
 
   Instead, `report-text` what you found, `update <key> error "<reason>"`, and end.
 - Render QA (SKILL.md section 9):
