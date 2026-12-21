@@ -164,10 +164,11 @@ One beat is 0.4615 s and one bar is 1.846 s.
 - **Footer:** "Verified on-chain · Solana · <date> · Not financial advice".
 - **Check:** nothing touches the frame or the chamfers, and `render_pnl.mjs` prints `window.PNL`.
 
-**Telegram caption** for the PnL photo (owner's chat only, English, no link):
+**Telegram caption** for the PnL photo (owner's chat only, English, HTML). Same formula as Nexora: exactly these two lines, both linked to `https://t.me/keomemex10000`; the raw URL is not shown. This link is for the Telegram caption only, never for TikTok or Instagram:
 ```html
-🧩 <b>RUBIK AI</b> traded $<TICKER>: <buy> SOL in → +<pnl> SOL profit taken
-✅ Verified on-chain · Solana
+<tg-emoji emoji-id="5445284980978621387">🚀</tg-emoji> <a href="https://t.me/keomemex10000">RUBIK AI hunts Solana memes: <buy> SOL in → +<pnl> SOL profit taken</a>
+
+<tg-emoji emoji-id="5372981976804366741">🤖</tg-emoji> <a href="https://t.me/keomemex10000">DM to buy the BOT</a> <tg-emoji emoji-id="5471978009449731768">👉</tg-emoji>
 ```
 `<buy>`/`<pnl>` rounded to 2 decimals, same as the card.
 
