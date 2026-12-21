@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rubik AI PnL</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,700;1,800;1,900&family=Inter:wght@600;700;800&family=JetBrains+Mono:wght@700;800&display=swap">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1350"></canvas>
+<script src="data.js"></script>
+<script src="assets/rubik_logo.js"></script>
+<script>
+// PnL card: every number is computed from the on-chain balances in data.js.
+// Query: ?logo=assets/token_beat.png&symbol=BEAT
+{
+const W = 1080, H = 1350, cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const q = new URLSearchParams(location.search);
+const D = window.DATA, TR = D.trades;
+const SYMBOL = q.get('symbol') || D.symbol || 'TOKEN';
+const totalBuy = TR.filter(t => t.side === 'buy').reduce((s, t) => s + (t.solBefore - t.solAfter), 0);
+const totalSell = TR.filter(t => t.side === 'sell').reduce((s, t) => s + (t.solAfter - t.solBefore), 0);
+const pnl = totalSell - totalBuy, roi = pnl / totalBuy * 100;
+const nf = (x, d) => new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
+const shortAddr = s => s.slice(0, 6) + '…' + s.slice(-6);
+const EXO = (w, s) => `italic ${w} ${s}px "Exo 2", sans-serif`;
+const IN = (w, s) => `${w} ${s}px Inter, sans-serif`;
+const C = { cyan: '#22d3ee', cyanD: '#0891b2', pink: '#f472b6', pinkD: '#be185d', vio: '#a855f7', vioD: '#2563eb', grn: '#4ade80', grnN: '#39ff88', grnD: '#15803d', red: '#fb7185' };
+
+function txt(s, x, y, font, color, align = 'left', base = 'alphabetic') { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = base; ctx.fillText(s, x, y); }
+function chamfer(x, y, w, h, c) {
+  ctx.beginPath(); ctx.moveTo(x + c, y); ctx.lineTo(x + w - c, y); ctx.lineTo(x + w, y + c); ctx.lineTo(x + w, y + h - c);
+  ctx.lineTo(x + w - c, y + h); ctx.lineTo(x + c, y + h); ctx.lineTo(x, y + h - c); ctx.lineTo(x, y + c); ctx.closePath();
+}
+function neonBox(x, y, w, h, c, col, fill = 'rgba(8,6,28,.82)', glow = 28) {
+  chamfer(x, y, w, h, c); ctx.fillStyle = fill; ctx.fill();
+  ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = glow; ctx.strokeStyle = col; ctx.lineWidth = 5; chamfer(x, y, w, h, c); ctx.stroke(); ctx.stroke(); ctx.restore();
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.5; chamfer(x + 3, y + 3, w - 6, h - 6, c - 1); ctx.stroke(); ctx.restore();
+}
+function hero(s, x, y, size, top, bot, side, align = 'left', depth = 9, glow = '#39ff88') {
+  ctx.font = EXO(900, size); ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = side; for (let i = depth; i > 0; i--) ctx.fillText(s, x + i * .6, y + i);
+  const g = ctx.createLinearGradient(0, y - size * .8, 0, y); g.addColorStop(0, top); g.addColorStop(1, bot);
+  ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = 30; ctx.fillStyle = g; ctx.fillText(s, x, y); ctx.restore();
+  ctx.fillStyle = g; ctx.fillText(s, x, y);
+}
+// Brand mark: assets/rubik_logo.js (from brand/rubik_icon.svg).
+const LOGO = new Image(); LOGO.src = window.RUBIK_LOGO;
+function logoN(x, y, s) {
+  ctx.save(); ctx.shadowColor = 'rgba(20,241,149,.85)'; ctx.shadowBlur = 56; ctx.drawImage(LOGO, x, y, s, s); ctx.restore();
+  ctx.drawImage(LOGO, x, y, s, s);
+}
+function solMark(x, y, w) {
+  const g = ctx.createLinearGradient(x, y, x + w, y + w); g.addColorStop(0, '#9945ff'); g.addColorStop(1, '#14f195');
+  ctx.fillStyle = g; const h = w * .2, sk = w * .22;
+  [0, .4, .8].forEach((o, i) => {
+    const yy = y + o * w, dir = i === 1 ? -1 : 1;
+    ctx.beginPath(); ctx.moveTo(x + (dir > 0 ? sk : 0), yy); ctx.lineTo(x + w + (dir > 0 ? 0 : -sk) + (dir > 0 ? 0 : sk), yy);
+    ctx.lineTo(x + w - (dir > 0 ? sk : 0), yy + h); ctx.lineTo(x + (dir > 0 ? 0 : sk), yy + h); ctx.closePath(); ctx.fill();
+  });
+}
+function wallet(x, y, s) {
+  ctx.save(); ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 20;
+  const g = ctx.createLinearGradient(x, y, x + s, y + s); g.addColorStop(0, '#e9d5ff'); g.addColorStop(1, '#a855f7');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, y + s * .18, s, s * .74, s * .14); ctx.fill(); ctx.restore();
+  ctx.fillStyle = '#7e22ce'; ctx.beginPath(); ctx.roundRect(x + s * .62, y + s * .42, s * .42, s * .26, s * .08); ctx.fill();
+  ctx.fillStyle = '#f5f3ff'; ctx.beginPath(); ctx.arc(x + s * .76, y + s * .55, s * .05, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#d8b4fe'; ctx.beginPath(); ctx.roundRect(x + s * .08, y, s * .62, s * .26, s * .06); ctx.fill();
+}
+function arrowIcon(x, y, s, col, up) {
+  ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 18; ctx.strokeStyle = col; ctx.lineWidth = s * .12; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(x, y + s * .55); ctx.lineTo(x, y + s); ctx.lineTo(x + s, y + s); ctx.lineTo(x + s, y + s * .55); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + s / 2, y + (up ? s * .7 : 0)); ctx.lineTo(x + s / 2, y + (up ? 0 : s * .7)); ctx.stroke();
+  ctx.beginPath();
+  if (up) { ctx.moveTo(x + s * .22, y + s * .28); ctx.lineTo(x + s / 2, y); ctx.lineTo(x + s * .78, y + s * .28); }
+  else { ctx.moveTo(x + s * .22, y + s * .42); ctx.lineTo(x + s / 2, y + s * .7); ctx.lineTo(x + s * .78, y + s * .42); }
+  ctx.stroke(); ctx.restore();
+}
+function coins(x, y, s) {
+  const disc = (cx, cy, r, n) => {
+    for (let i = n - 1; i >= 0; i--) {
+      const yy = cy + i * r * .32;
+      const g = ctx.createLinearGradient(cx - r, 0, cx + r, 0); g.addColorStop(0, '#7dd3fc'); g.addColorStop(.5, '#c084fc'); g.addColorStop(1, '#f0abfc');
+      ctx.fillStyle = '#3b0764'; ctx.beginPath(); ctx.ellipse(cx, yy + r * .14, r, r * .38, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, yy, r, r * .38, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.ellipse(cx, cy, r * .82, r * .28, 0, 0, Math.PI * 2); ctx.fill();
+  };
+  ctx.save(); ctx.shadowColor = '#22d3ee'; ctx.shadowBlur = 25;
+  disc(x + s * .66, y + s * .1, s * .3, 4); disc(x + s * .32, y + s * .42, s * .3, 3); ctx.restore();
+}
+function chevs(x, y, n, s, col, dir) {
+  ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 16; ctx.strokeStyle = col; ctx.lineWidth = s * .28; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < n; i++) { const xx = x + i * s * .85 * dir; ctx.beginPath(); ctx.moveTo(xx - s * .3 * dir, y - s * .5); ctx.lineTo(xx + s * .2 * dir, y); ctx.lineTo(xx - s * .3 * dir, y + s * .5); ctx.stroke(); }
+  ctx.restore();
+}
+function background() {
+  const g = ctx.createRadialGradient(540, 380, 60, 540, 600, 1000); g.addColorStop(0, '#2a1060'); g.addColorStop(.5, '#120a35'); g.addColorStop(1, '#05040f');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const r = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
+  for (let i = 0; i < 140; i++) { ctx.fillStyle = `rgba(${r() > .5 ? '168,85,247' : '34,211,238'},${.15 + r() * .5})`; ctx.beginPath(); ctx.arc(r() * W, r() * H * .8, r() * 2.2 + .4, 0, Math.PI * 2); ctx.fill(); }
+  [[-80, '#a855f7'], [1160, '#22d3ee']].forEach(([x, col]) => {
+    const lg = ctx.createRadialGradient(x, 700, 10, x, 700, 520); lg.addColorStop(0, col + '55'); lg.addColorStop(1, col + '00'); ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+  });
+  const hy = 1150; ctx.save();
+  const fg = ctx.createLinearGradient(0, hy, 0, H); fg.addColorStop(0, 'rgba(30,58,138,0)'); fg.addColorStop(1, 'rgba(30,58,138,.55)'); ctx.fillStyle = fg; ctx.fillRect(0, hy, W, H - hy);
+  ctx.lineWidth = 2;
+  for (let i = -14; i <= 14; i++) { const gr = ctx.createLinearGradient(0, hy, 0, H); gr.addColorStop(0, 'rgba(20,241,149,0)'); gr.addColorStop(1, i % 2 ? 'rgba(34,211,238,.6)' : 'rgba(217,70,239,.6)'); ctx.strokeStyle = gr; ctx.beginPath(); ctx.moveTo(540 + i * 30, hy); ctx.lineTo(540 + i * 170, H); ctx.stroke(); }
+  for (let j = 1; j < 9; j++) { const yy = hy + (H - hy) * (j / 9) ** 1.8; ctx.strokeStyle = `rgba(192,132,252,${.12 + j * .05})`; ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke(); }
+  ctx.restore();
+}
+function draw(logoImg) {
+  background();
+  // header
+  logoN(54, 50, 230);
+  ctx.save(); ctx.translate(318, 172); ctx.transform(1, 0, -.12, 1, 0, 0);
+  ctx.font = EXO(900, 128); const wN = ctx.measureText('RUBIK').width;
+  ctx.restore();
+  const sc = Math.min(1, (1030 - 318) / (wN + 24 + 150));
+  ctx.save(); ctx.translate(318, 176); ctx.scale(sc, sc);
+  hero('RUBIK', 0, 0, 128, '#ffffff', '#c7c9d9', '#4b4f6b', 'left', 8, 'rgba(255,255,255,.6)');
+  hero('AI', wN + 24, 0, 128, '#67e8f9', '#0ea5e9', '#0c4a6e', 'left', 8, '#22d3ee');
+  ctx.restore();
+  neonBox(330, 206, 640, 76, 22, C.vio, 'rgba(20,8,48,.85)', 22);
+  txt('AI MEME HUNTER', 650, 258, EXO(900, 46), '#f5f3ff', 'center');
+  chamfer(330, 298, 560, 70, 20); ctx.save(); ctx.shadowColor = C.cyan; ctx.shadowBlur = 30;
+  const cg = ctx.createLinearGradient(330, 0, 890, 0); cg.addColorStop(0, '#22d3ee'); cg.addColorStop(1, '#67e8f9'); ctx.fillStyle = cg; ctx.fill(); ctx.restore();
+  txt('AUTO TRADING 24/7', 610, 348, EXO(900, 42), '#0b1030', 'center');
+  chevs(920, 333, 3, 34, C.cyan, 1);
+  // token + wallet
+  neonBox(50, 400, 980, 150, 30, '#818cf8', 'rgba(10,8,34,.85)', 24);
+  solMark(88, 448, 66);
+  ctx.save(); ctx.beginPath(); ctx.arc(232, 475, 50, 0, Math.PI * 2); ctx.closePath(); ctx.fillStyle = '#f2f3f5'; ctx.fill(); ctx.clip();
+  if (logoImg) ctx.drawImage(logoImg, 182 - 8, 425 - 8, 116, 116); else txt(SYMBOL[0], 232, 478, EXO(900, 54), '#111', 'center', 'middle');
+  ctx.restore();
+  ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(232, 475, 52, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  txt(SYMBOL + ' / SOL', 308, 470, IN(800, 42), '#ffffff');
+  txt('Solana Meme Coin', 308, 512, IN(600, 30), '#c4c8e8');
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(640, 430); ctx.lineTo(640, 520); ctx.stroke();
+  wallet(670, 438, 76);
+  txt('Wallet (Solscan)', 764, 468, IN(700, 30), '#ffffff');
+  txt(shortAddr(D.wallet), 764, 512, "800 30px 'JetBrains Mono', monospace", C.cyan);
+  // totals
+  neonBox(50, 584, 470, 180, 30, C.cyan, 'rgba(6,20,36,.85)', 26);
+  arrowIcon(86, 640, 76, C.grn, false);
+  txt('TOTAL BUY', 330, 650, EXO(900, 44), '#e5e7eb', 'center');
+  hero(nf(totalBuy, 2) + ' SOL', 340, 730, 64, '#d9ff9e', '#4ade80', '#166534', 'center', 6, '#4ade80');
+  neonBox(560, 584, 470, 180, 30, C.pink, 'rgba(36,6,28,.85)', 26);
+  arrowIcon(596, 640, 76, C.red, true);
+  txt('TOTAL SELL', 840, 650, EXO(900, 44), '#e5e7eb', 'center');
+  hero(nf(totalSell, 2) + ' SOL', 852, 730, 64, '#ffc2cf', '#fb7185', '#9f1239', 'center', 6, '#fb7185');
+  // pnl
+  neonBox(50, 800, 980, 300, 54, C.grnN, 'rgba(6,30,18,.88)', 40);
+  const pg = ctx.createRadialGradient(640, 1000, 10, 640, 1000, 420); pg.addColorStop(0, 'rgba(57,255,136,.28)'); pg.addColorStop(1, 'rgba(57,255,136,0)');
+  ctx.save(); chamfer(50, 800, 980, 300, 54); ctx.clip(); ctx.fillStyle = pg; ctx.fillRect(50, 800, 980, 300); ctx.restore();
+  coins(80, 900, 190);
+  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(300, 840); ctx.lineTo(300, 1060); ctx.stroke();
+  hero('PNL', 470, 912, 92, '#ffffff', '#d1d5db', '#374151', 'center', 6, 'rgba(255,255,255,.5)');
+  ctx.save(); ctx.shadowColor = C.grnN; ctx.shadowBlur = 24; ctx.strokeStyle = '#86efac'; ctx.lineWidth = 16; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(640, 905); ctx.quadraticCurveTo(860, 900, 960, 832); ctx.stroke();
+  ctx.fillStyle = '#86efac'; ctx.beginPath(); ctx.moveTo(990, 812); ctx.lineTo(930, 818); ctx.lineTo(968, 868); ctx.closePath(); ctx.fill(); ctx.restore();
+  const big = '+' + nf(pnl, 2) + ' SOL'; ctx.font = EXO(900, 150); const bw = ctx.measureText(big).width;
+  const bs = Math.min(150, Math.floor(150 * 630 / bw));
+  hero(big, 650, 1056, bs, '#eaffc2', '#39ff88', '#14532d', 'center', 10, '#39ff88');
+  // roi
+  neonBox(130, 1136, 820, 128, 40, C.grnN, 'rgba(6,26,16,.9)', 34);
+  chevs(98, 1200, 2, 40, C.grnN, -1); chevs(982, 1200, 2, 40, C.grnN, 1);
+  ctx.font = EXO(900, 84); const r1 = 'ROI:', r2 = ' +' + nf(roi, 2) + '%';
+  const w1 = ctx.measureText(r1).width, w2 = ctx.measureText(r2).width, rs = Math.min(1, 740 / (w1 + w2)), rx = 540 - (w1 + w2) * rs / 2;
+  ctx.save(); ctx.translate(rx, 1230); ctx.scale(rs, rs);
+  hero(r1, 0, 0, 84, '#ffffff', '#d1d5db', '#374151', 'left', 6, 'rgba(255,255,255,.4)');
+  hero(r2, w1, 0, 84, '#eaffc2', '#39ff88', '#14532d', 'left', 6, '#39ff88');
+  ctx.restore();
+  txt('Verified on-chain · Solana · Dec 12, 2026 · Not financial advice', 540, 1318, IN(600, 24), 'rgba(226,232,240,.75)', 'center');
+}
+window.PNL = { totalBuy, totalSell, pnl, roi };
+document.fonts.ready.then(() => Promise.all(['italic 900 80px "Exo 2"', 'italic 800 40px "Exo 2"', '800 40px Inter', '600 30px Inter', "800 30px 'JetBrains Mono'"].map(f => document.fonts.load(f, 'RUBIK AI 0123456789 +.%/…')).concat(LOGO.decode()))).then(() => {
+  const src = q.get('logo');
+  if (!src) { draw(null); window.READY = true; return; }
+  const im = new Image(); im.onload = () => { draw(im); window.READY = true; }; im.onerror = () => { draw(null); window.READY = true; }; im.src = src;
+});
+}
+</script>
+</body>
+</html>
