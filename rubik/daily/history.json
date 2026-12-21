@@ -1,0 +1,62 @@
+[
+ {
+  "slot": "20261222_0800",
+  "windowStart": 1797771600,
+  "windowEnd": 1797858000,
+  "final": 5.1765,
+  "wins": 5,
+  "losses": 5,
+  "tried": 25,
+  "lost": 16,
+  "tokens": [
+   "INSTAR",
+   "USELESS",
+   "Cheese",
+   "FROGBOY",
+   "Pnut",
+   "jellyjelly"
+  ],
+  "trades": [
+   [
+    "Pnut",
+    1797779400
+   ],
+   [
+    "Pnut",
+    1797790200
+   ],
+   [
+    "Cheese",
+    1797802800
+   ],
+   [
+    "jellyjelly",
+    1797804300
+   ],
+   [
+    "Cheese",
+    1797822000
+   ],
+   [
+    "jellyjelly",
+    1797823500
+   ],
+   [
+    "Cheese",
+    1797834300
+   ],
+   [
+    "jellyjelly",
+    1797836400
+   ],
+   [
+    "Cheese",
+    1797846000
+   ],
+   [
+    "Pnut",
+    1797857700
+   ]
+  ]
+ }
+]

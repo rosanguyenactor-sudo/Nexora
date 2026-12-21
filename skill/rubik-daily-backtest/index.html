@@ -1,0 +1,147 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rubik AI daily backtest</title>
+<style>@font-face{font-family:Sora8;src:url(assets/Sora-800.ttf)}@font-face{font-family:Int7;src:url(assets/Inter-Bold.otf)}@font-face{font-family:JB7;src:url(assets/JetBrainsMono-Bold.ttf)}html,body{margin:0;background:#070a1c}canvas{display:block}</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas><script src="build/data.js"></script><script src="assets/rubik_logo.js"></script><script>
+{
+// Safe zone: x 60–944, y 210–1530. Text is 28 px or larger.
+const W = 1080, H = 1920, X0 = 60, X1 = 944, CX = 502, D = window.DATA, N = D.trades.length, x = document.getElementById('c').getContext('2d');
+const S = s => s + 'px Sora8', I = s => s + 'px Int7', M = s => s + 'px JB7';
+const G = '#2cf59a', R = '#ff4d7d', B = '#4f74ff', Y = '#ffd84d', INK = '#f4f6ff', MUT = '#a3acd6';
+const COL = ['#6b4dff', '#12b886', '#ff7a1a', '#e64999', '#2f8bff', '#f2b705'];
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), pr = (t, a, b) => cl((t - a) / (b - a)), lerp = (a, b, k) => a + (b - a) * k;
+const eo = k => 1 - (1 - k) ** 3, eio = k => k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2, back = k => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
+const nf = (v, d = 2) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }), sg = v => (v >= 0 ? '+' : '−') + nf(Math.abs(v));
+// timeline, on a 0.4615 s beat (130 BPM)
+const BT = 60 / 130, INTRO = 8 * BT, PER = (N <= 7 ? 8 : N <= 9 ? 6 : 5) * BT, END = INTRO + N * PER, DUR = END + 12 * BT;
+const t0 = i => INTRO + i * PER, SELL = .72;
+const dt = u => new Date(u * 1000).toISOString(), hm = u => dt(u).slice(11, 16), day = u => +dt(u).slice(8, 10) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+dt(u).slice(5, 7) - 1];
+const T = (s, a, b, f, c, al = 'left', bl = 'alphabetic') => { x.font = f; x.fillStyle = c; x.textAlign = al; x.textBaseline = bl; x.fillText(s, a, b); };
+const fit = (s, f, max, w) => { x.font = f(max); const m = x.measureText(s).width; return m > w ? Math.floor(max * w / m) : max; };
+const rr = (a, b, w, h, r) => { x.beginPath(); x.roundRect(a, b, w, h, r); };
+const imgs = {}; const LOGO = new Image(); LOGO.src = window.RUBIK_LOGO;
+const tokI = s => D.tokens.findIndex(k => k.symbol === s);
+function rng(s) { return () => { s = s * 16807 % 2147483647; return s / 2147483647; }; }
+
+// ---- cube (orthographic, so every sticker is an exact parallelogram) ----
+const FACES = [[[0, 0, 1], [1, 0, 0]], [[1, 0, 0], [0, 0, -1]], [[0, 0, -1], [-1, 0, 0]], [[-1, 0, 0], [0, 0, 1]], [[0, -1, 0], [1, 0, 0]], [[0, 1, 0], [1, 0, 0]]];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const ry = (p, a) => [p[0] * Math.cos(a) + p[2] * Math.sin(a), p[1], -p[0] * Math.sin(a) + p[2] * Math.cos(a)];
+const rx = (p, a) => [p[0], p[1] * Math.cos(a) - p[2] * Math.sin(a), p[1] * Math.sin(a) + p[2] * Math.cos(a)];
+// screen y points down; `down` of a face = the direction its image's y axis takes
+const DOWN = [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1]];
+const POSE = [[0, 0], [-Math.PI / 2, 0], [Math.PI, 0], [Math.PI / 2, 0], [0, -Math.PI / 2], [0, Math.PI / 2]]; // yaw, pitch that bring face i to the front
+function cube(cx, cy, s, yaw, pitch, layer = 1, turn = 0) {
+  const q = [], tr = (p, top) => rx(ry(top ? ry(p, turn) : p, yaw), pitch);
+  const quad = (o, u, v, n, top, f, i, j) => { const nn = tr(n, top); if (nn[2] <= .001) return; q.push({ o: tr(o, top), u: tr(u, top), v: tr(v, top), z: 0, l: nn[2], f, i, j }); };
+  const add = (a, b, k) => a.map((e, i) => e + b[i] * k);
+  FACES.forEach(([n, u], f) => {
+    const v = DOWN[f];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      const c = add(add(n, u, (i - 1) * 2 / 3), v, (j - 1) * 2 / 3), top = Math.round(c[1] * 1.5) === layer - 2 || (Math.abs(n[1]) === 1 && n[1] === (layer === 1 ? -1 : 9));
+      quad(add(add(c, u, -1 / 3), v, -1 / 3), u.map(e => e * 2 / 3), v.map(e => e * 2 / 3), n, top, f, i, j);
+    }
+  });
+  if (turn) { quad([-1, -1 / 3, -1], [2, 0, 0], [0, 0, 2], [0, 1, 0], true, -1); quad([-1, -1 / 3, -1], [2, 0, 0], [0, 0, 2], [0, -1, 0], false, -1); }
+  q.forEach(e => e.z = e.o[2] + (e.u[2] + e.v[2]) / 2); q.sort((a, b) => a.z - b.z);
+  q.forEach(e => {
+    x.save(); x.transform(e.u[0] * s, e.u[1] * s, e.v[0] * s, e.v[1] * s, cx + e.o[0] * s, cy + e.o[1] * s);
+    x.fillStyle = '#05060f'; x.fillRect(-.012, -.012, 1.024, 1.024);
+    if (e.f >= 0) {
+      x.beginPath(); x.roundRect(.045, .045, .91, .91, .13); x.fillStyle = COL[e.f]; x.fill(); x.clip();
+      const im = imgs[e.f]; if (im) x.drawImage(im, e.i * im.width / 3, e.j * im.height / 3, im.width / 3, im.height / 3, 0, 0, 1, 1);
+      else { x.translate(-e.i, -e.j); T(D.tokens[e.f].symbol[0], 1.5, 1.6, '2px Sora8', '#fff', 'center', 'middle'); x.translate(e.i, e.j); }
+      x.fillStyle = `rgba(4,6,24,${.5 * (1 - e.l)})`; x.fillRect(0, 0, 1, 1);
+    }
+    x.restore();
+  });
+}
+const R0 = rng(77), PART = Array.from({ length: 26 }, () => [R0() * W, R0() * H, 16 + R0() * 44, R0() * 6, R0() * .5 + .2]);
+function bg(t, tint, k) {
+  const g = x.createRadialGradient(CX, 760, 40, CX, 860, 1150); g.addColorStop(0, '#231c66'); g.addColorStop(.5, '#0f1338'); g.addColorStop(1, '#070a1c'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  if (k > 0) { x.globalAlpha = k; const h = x.createLinearGradient(0, 700, 0, H); h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(1, tint); x.fillStyle = h; x.fillRect(0, 0, W, H); x.globalAlpha = 1; }
+  x.strokeStyle = 'rgba(130,140,255,.13)'; x.lineWidth = 3;
+  PART.forEach(([a, b, s, r, v]) => { x.save(); x.translate(a, ((b - t * 60 * v) % (H + 100) + H + 100) % (H + 100) - 50); x.rotate(r + t * v); rr(-s / 2, -s / 2, s, s, s * .2); x.stroke(); x.restore(); });
+}
+function header() {
+  x.drawImage(LOGO, X0, 212, 68, 68); T('RUBIK AI', X0 + 86, 262, S(44), INK);
+  const s = '24H BACKTEST'; x.font = S(30); const w = x.measureText(s).width + 40; rr(X1 - w, 218, w, 56, 14); x.fillStyle = Y; x.fill(); T(s, X1 - w / 2, 248, S(30), '#14162b', 'center', 'middle');
+}
+const disc = (y = 1512) => T('Simulated on real prices. Not real money. Not financial advice.', CX, y, I(28), MUT, 'center');
+
+function intro(t) {
+  const k = eo(pr(t, 0, .5));
+  T('Can AI trade', CX, 408, S(84), INK, 'center'); T('6 meme coins?', CX, 506, S(84), Y, 'center');
+  const turn = [1, 3, 5].reduce((a, b) => a + eio(pr(t, b * BT, (b + .9) * BT)) * Math.PI / 2, 0) % (Math.PI * 2);
+  const live = [1, 3, 5].some(b => t > b * BT && t < (b + .9) * BT);
+  cube(CX, 880, 205 * lerp(.96, 1, k) * (1 + .035 * Math.exp(-(t % BT) * 9)), -.62 + t * .5, -.46, 1, live ? turn % (Math.PI / 2) : 0);
+  D.tokens.forEach((k, i) => {
+    const a = eo(pr(t, (1 + i * .7) * BT, (1.7 + i * .7) * BT)); const c = i % 3, r = Math.floor(i / 3), w = 282, px = X0 + c * 301, py = 1256 + r * 96;
+    x.globalAlpha = .25 + .75 * a; rr(px, py, w, 80, 20); x.fillStyle = '#171c4a'; x.fill(); x.strokeStyle = a > .5 ? COL[i] : '#2a3170'; x.lineWidth = 3; x.stroke();
+    chip(i, px + 42, py + 40, 26); T('$' + k.symbol, px + 80, py + 42, S(fit('$' + k.symbol, S, 34, 186)), INK, 'left', 'middle'); x.globalAlpha = 1;
+  });
+  disc();
+}
+function chip(i, a, b, r) { x.save(); x.beginPath(); x.arc(a, b, r, 0, 7); x.fillStyle = COL[i]; x.fill(); x.clip(); if (imgs[i]) x.drawImage(imgs[i], a - r, b - r, 2 * r, 2 * r); else T(D.tokens[i].symbol[0], a, b + 2, S(r), '#fff', 'center', 'middle'); x.restore(); }
+
+function trade(i, t) {
+  const q = D.trades[i], u = (t - t0(i)) / PER, prev = i ? D.trades[i - 1].balance : D.start, win = q.pnl > 0, sold = u >= SELL, f = tokI(q.symbol);
+  const n = q.candles.length, pre = q.candles.filter(c => c[0] < q.buyTime).length;
+  const shown = u < .14 ? pre : pre + (n - pre) * eio(pr(u, .16, SELL)), last = q.candles[Math.min(n - 1, Math.floor(shown))], fr = shown - Math.floor(shown);
+  let px = shown <= pre ? q.entry : shown >= n ? q.exit : lerp(last[1], last[4], fr); if (sold) px = q.exit;
+  const now = q.solIn * .99 * px / q.entry * .99 - q.solIn, bal = sold ? lerp(prev, q.balance, eo(pr(u, SELL, SELL + .1))) : prev;
+  bg(t, win ? '#0b6b50' : '#8d1240', sold ? eo(pr(u, SELL, SELL + .08)) * (win ? .8 : .8) : 0); header();
+  // balance
+  T(nf(bal) + ' SOL', CX, 408, S(112), bal >= D.start ? G : R, 'center');
+  const w = D.trades.slice(0, i + sold).filter(e => e.pnl > 0).length, l = i + sold - w;
+  x.font = I(34); const s1 = `from ${nf(D.start, 0)} SOL  `, s2 = `${w}W  `, s3 = `${l}L`, tw = x.measureText(s1 + s2 + s3).width; let ax = CX - tw / 2;
+  [[s1, MUT], [s2, G], [s3, R]].forEach(([s, c]) => { T(s, ax, 464, I(34), c); ax += x.measureText(s).width; });
+  const bw = (X1 - X0 + 8) / N; D.trades.forEach((e, j) => { rr(X0 + j * bw, 488, bw - 8, 10, 5); x.fillStyle = j < i + sold ? (e.pnl > 0 ? G : R) : j === i ? INK : '#2a3170'; x.fill(); });
+  // cube turns to this token's face
+  const p1 = POSE[f], p0 = i ? POSE[tokI(D.trades[i - 1].symbol)] : [-.62 + INTRO * .5, -.46], k = eio(pr(u, 0, .16)); let dy = p1[0] - p0[0]; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  cube(X0 + 98, 618, 62, p0[0] + dy * k - .42, p0[1] + (p1[1] - p0[1]) * k - .3);
+  T('$' + q.symbol, X0 + 220, 604, S(fit('$' + q.symbol, S, 64, 640)), INK);
+  T(sold ? 'Sell: ' + q.why : `Buy: volume ${nf(q.volx, 1)}x, RSI ${nf(q.rsi, 0)}`, X0 + 222, 660, I(34), sold ? (win ? G : R) : '#9fb4ff');
+  // chart
+  const C = { x: X0, y: 734, w: X1 - X0, h: 520 }; rr(C.x, C.y, C.w, C.h, 28); x.fillStyle = '#0d1130'; x.fill(); x.strokeStyle = sold ? (win ? G : R) : '#2f3780'; x.lineWidth = 4; x.stroke();
+  x.save(); rr(C.x + 3, C.y + 3, C.w - 6, C.h - 6, 26); x.clip();
+  const hi = Math.max(...q.candles.map(c => c[2]), q.exit), lo = Math.min(...q.candles.map(c => c[3]), q.exit), Yp = v => C.y + 104 + (1 - (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo) || 1)) * (C.h - 236);
+  const st = (C.w - 190) / n, Xc = j => C.x + 40 + (j + .5) * st;
+  x.strokeStyle = 'rgba(120,130,220,.13)'; x.lineWidth = 2; for (let g = 1; g < 5; g++) { x.beginPath(); x.moveTo(C.x, C.y + g * C.h / 5); x.lineTo(C.x + C.w, C.y + g * C.h / 5); x.stroke(); }
+  const ex = Xc(pre) - st / 2, ey = Yp(q.entry), cxn = ex + Math.max(0, shown - pre) * st, cy = Yp(px);
+  x.fillStyle = px >= q.entry ? 'rgba(44,245,154,.16)' : 'rgba(255,77,125,.16)'; x.fillRect(ex, Math.min(ey, cy), cxn - ex, Math.abs(cy - ey));
+  for (let j = 0; j < Math.min(n, Math.ceil(shown)); j++) {
+    let [, o, h, lw, c] = q.candles[j]; if (j === Math.floor(shown) && shown < n) { c = lerp(o, c, fr); h = Math.max(o, c, lerp(o, h, fr)); lw = Math.min(o, c, lerp(o, lw, fr)); }
+    const col = c >= o ? G : R, a = Xc(j), bw = cl(st * .62, 3, 22); x.strokeStyle = col; x.lineWidth = 3; x.beginPath(); x.moveTo(a, Yp(h)); x.lineTo(a, Yp(lw)); x.stroke(); x.fillStyle = col; const y1 = Yp(Math.max(o, c)), y2 = Yp(Math.min(o, c)); x.fillRect(a - bw / 2, y1, bw, Math.max(3, y2 - y1));
+  }
+  x.setLineDash([12, 10]); x.strokeStyle = B; x.lineWidth = 3; x.beginPath(); x.moveTo(C.x, ey); x.lineTo(C.x + C.w, ey); x.stroke(); x.setLineDash([]);
+  const dot = (a, b, c) => { x.beginPath(); x.arc(a, b, 13, 0, 7); x.fillStyle = '#fff'; x.fill(); x.strokeStyle = c; x.lineWidth = 6; x.stroke(); };
+  const tag = (s, a, b, c, tc, k) => { if (k <= 0) return; x.save(); x.translate(cl(a, C.x + 84, C.x + C.w - 90), b); x.scale(back(k), back(k)); rr(-70, -30, 140, 60, 14); x.fillStyle = c; x.fill(); T(s, 0, 3, S(36), tc, 'center', 'middle'); x.restore(); };
+  if (u > .1) { dot(ex, ey, B); tag('BUY', ex, ey + 62, B, '#fff', pr(u, .1, .16)); }
+  if (u > .16) dot(cxn, cy, sold ? (win ? G : R) : '#8894ff');
+  if (sold) { const k = pr(u, SELL, SELL + .14); x.strokeStyle = win ? G : R; x.globalAlpha = 1 - k; x.lineWidth = 7; x.beginPath(); x.arc(cxn, cy, 20 + 150 * eo(k), 0, 7); x.stroke(); x.globalAlpha = 1; tag('SELL', cxn, cy - 62, win ? G : R, win ? '#062a1b' : '#fff', pr(u, SELL, SELL + .06)); }
+  T(`${day(q.buyTime)}, ${hm(q.buyTime)}–${hm(q.sellTime)} UTC · 5m candles`, C.x + 28, C.y + C.h - 26, I(28), MUT);
+  x.restore();
+  // result box
+  rr(X0, 1280, X1 - X0, 176, 28); x.fillStyle = sold ? (win ? '#0d4434' : '#4a1130') : '#141a48'; x.fill(); x.strokeStyle = sold ? (win ? G : R) : '#2f3780'; x.lineWidth = 4; x.stroke();
+  T('BUY', X0 + 32, 1348, S(32), '#9fb4ff'); T(nf(q.solIn) + ' SOL', X0 + 142, 1348, M(38), INK);
+  T('SELL', X0 + 32, 1416, S(32), sold ? INK : '#59639c'); if (sold) T(nf(q.solOut) + ' SOL', X0 + 142, 1416, M(38), INK);
+  const v = sold ? q.pnl : now; T(sg(v), X1 - 34, 1380, S(86), v >= 0 ? G : R, 'right'); T(sold ? (win ? 'SOL profit' : 'SOL loss') : 'SOL now', X1 - 36, 1428, I(30), MUT, 'right');
+  disc();
+}
+const R1 = rng(5), CONF = Array.from({ length: 110 }, () => [R1() * W, -40 - R1() * 700, 340 + R1() * 480, R1() * 7, 10 + R1() * 14, COL[Math.floor(R1() * 6)]]);
+function end(t) {
+  const u = t - END; bg(t, '#0b6b50', .8); header();
+  cube(CX, 520, 112 * back(pr(u, 0, .5)), .7 + u * .9, -.46);
+  T('5 SOL became', CX, 772, S(56), INK, 'center'); T(nf(lerp(D.start, D.final, eo(pr(u, .1, 1.1)))) + ' SOL', CX, 906, S(124), G, 'center');
+  T('in a 24h backtest', CX, 966, S(44), Y, 'center');
+  [[N + '', 'trades'], [D.wins + '', 'wins'], [D.losses + '', 'losses']].forEach(([a, b], i) => { const p = X0 + i * 301; x.globalAlpha = eo(pr(u, .5 + i * .15, .8 + i * .15)); rr(p, 1016, 282, 150, 24); x.fillStyle = '#141a48'; x.fill(); T(a, p + 141, 1092, S(64), [INK, G, R][i], 'center'); T(b, p + 141, 1140, I(32), MUT, 'center'); x.globalAlpha = 1; });
+  rr(X0, 1196, X1 - X0, 256, 24); x.fillStyle = 'rgba(255,216,77,.13)'; x.fill(); x.strokeStyle = Y; x.lineWidth = 3; x.stroke();
+  T('This is a simulation, not real trading', CX, 1254, S(36), Y, 'center');
+  T(`We ran ${D.tried} tests. ${D.lost} of them lost money.`, CX, 1310, I(36), INK, 'center'); T('We picked a winning one to show you.', CX, 1360, I(36), INK, 'center'); T('Costs of 1% per side are included.', CX, 1412, I(32), MUT, 'center');
+  CONF.forEach(([a, b, v, r, s, c]) => { const y = b + v * u; if (u < 3.4 && y < H) { x.save(); x.translate(a, y); x.rotate(r + u * 5); x.fillStyle = c; x.globalAlpha = cl(3.4 - u) * .8; x.fillRect(-s / 2, -s / 3, s, s * .6); x.restore(); } });
+  disc();
+}
+window.render = t => { x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; if (t < INTRO) { bg(t, '', 0); header(); intro(t); } else if (t < END) { const i = Math.min(N - 1, Math.floor((t - INTRO) / PER + 1e-9)); trade(i, t); } else end(t); };
+window.DURATION = DUR; window.EVENTS = { dur: DUR, intro: INTRO, end: END, trades: D.trades.map((q, i) => ({ start: t0(i), buy: t0(i) + .1 * PER, sell: t0(i) + SELL * PER, win: q.pnl > 0 })) };
+Promise.all([...['40px Sora8', '40px Int7', '40px JB7'].map(f => document.fonts.load(f, 'Rubik 0123')), LOGO.decode(), ...D.tokens.map((k, i) => k.logo && new Promise(r => { const m = new Image(); m.onload = () => { imgs[i] = m; r(); }; m.onerror = r; m.src = k.logo; }))]).then(() => { render(0); window.READY = true; });
+}
+</script></body></html>
