@@ -20,8 +20,9 @@ Usage:
     nexora_worker.py report-photo <raw PNG url> <caption file>   (HTML caption: SKILL.md section 8)
     nexora_worker.py publish --video-url <raw mp4 url> --caption-file <txt> --title <text> [--id <slug>] [--draft]
 
-`publish` first checks the title and caption against the social caption rules (English, no
-get-rich-quick or spam wording, disclaimer, at most 5 hashtags) and refuses to post if one fails.
+`publish` first checks the title and caption against the social caption rules (Vietnamese, no
+get-rich-quick or spam wording, the disclaimer "không phải lời khuyên đầu tư", no Telegram/bot link,
+at most 5 hashtags) and refuses to post if one fails.
 `publish --draft` creates Buffer drafts (nothing goes public), checks they were accepted, deletes them
 and skips YouTube. Use it to test the pipeline.
 """
@@ -31,15 +32,20 @@ RAW_PREFIX = 'https://raw.githubusercontent.com/rosanguyenactor-sudo/'
 BUFFER = 'https://api.buffer.com'
 TIKTOK = '6ae71290e29c69a17125bdd6'      # nexora.aisol
 INSTAGRAM = '6b1d2d295ead0a865da7acd5'   # pumpmeme.crypto
-HASHTAGS = ['solana', 'memecoin', 'crypto', 'aitrading', 'nexoraai']
+HASHTAGS = ['solana', 'memecoin', 'onchain', 'crypto', 'nexoraai']
 
-# Social caption rules (SKILL.md section 10): English, short, platform-safe.
+# Social caption rules (SKILL.md section 10): Vietnamese, short, platform-safe.
 # Phrases that TikTok / Instagram / YouTube treat as get-rich-quick, scam or spam bait.
 RISKY = [r'get rich', r'free money', r'easy money', r'passive income', r'financial freedom', r'guaranteed',
          r'guarantee[sd]? (?:profit|returns?|gains?)', r'risk[- ]free', r'no risk', r'double your', r'\d{2,}x',
          r'x\d{2,}', r'to the moon', r'moon(?:ing|shot)?', r'pump(?:ing|ed)?', r'dump', r'gambl\w*', r'casino',
          r'giveaway', r'airdrop', r'send (?:me )?(?:sol|crypto)', r'dm (?:me )?to buy', r'buy (?:the|my|our) bot',
-         r'100% (?:win|profit)', r'insider', r'signal group']
+         r'100% (?:win|profit)', r'insider', r'signal group',
+         # Vietnamese equivalents of the same bait
+         r'làm giàu', r'tiền dễ', r'dễ (?:ăn|giàu)', r'lãi (?:khủng|đậm)', r'lời (?:khủng|đậm)',
+         r'(?:chắc chắn|bảo đảm|cam kết|bao) (?:lãi|lời|thắng|x ?\d)', r'ăn chắc', r'không rủi ro', r'rủi ro bằng 0',
+         r'nhân \d+ tài khoản', r'gấp \d+ lần', r'bơm', r'xả hàng', r'tín hiệu (?:mua|bán|vip)',
+         r'nhóm (?:vip|tín hiệu)', r'dm (?:mua|để mua)', r'mua bot', r'inbox mua']
 VIETNAMESE = re.compile('[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]', re.I)
 
 
@@ -51,12 +57,14 @@ def check_social(title, caption):
         hits = sorted({m.group(0) for r in RISKY for m in re.finditer(r'\b' + r + r'\b', plain, re.I)})
         if hits:
             problems.append(f'{label} has risky wording: {", ".join(hits)}')
-        if VIETNAMESE.search(text):
-            problems.append(f'{label} must be in English')
+    if not VIETNAMESE.search(caption):
+        problems.append('caption must be in Vietnamese')
+    if 't.me/' in caption.lower() or 'telegram' in caption.lower():
+        problems.append('social caption must not link to a Telegram bot (off-platform promotion)')
     if len(title) > 90:
         problems.append(f'title is {len(title)} characters; keep it at 90 or less')
-    if 'not financial advice' not in caption.lower():
-        problems.append('caption needs the disclaimer "Not financial advice."')
+    if 'không phải lời khuyên đầu tư' not in caption.lower():
+        problems.append('caption needs the disclaimer "không phải lời khuyên đầu tư"')
     tags = re.findall(r'(?<!\w)#\w+', caption)
     if len(tags) > 5:
         problems.append(f'caption has {len(tags)} hashtags; Instagram allows 5')

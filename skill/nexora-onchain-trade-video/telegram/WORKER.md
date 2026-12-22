@@ -50,10 +50,10 @@ Only if no clone of it is present, clone it yourself: `git clone -b claude/nexor
 
 ## 4. Publish
 1. **Commit the media:** commit `videos/<date>-<ticker>-<pnl>sol.mp4` and `pnl/<date>-<ticker>.png`, push (if the push is rejected because another run pushed first: `git pull --rebase`, then push again), then take the raw URLs at the pushed commit: `https://raw.githubusercontent.com/rosanguyenactor-sudo/Nexora/<sha>/<path>`. Check each with curl (HTTP 200) before using it.
-2. **Write the social title and caption** in English, following SKILL.md section 10 step 5 (template, SEO, platform-safe wording):
-   - title: `AI Trading Bot on Solana: <buy> SOL → +<pnl> SOL on $<TICKER> Memecoin` (90 characters at most);
-   - caption file: the 7-line template from SKILL.md, filled with this trade (example `assets/social_caption_example.txt`);
-   - no hype or get-rich-quick words, the disclaimer kept, exactly the 5 hashtags. `publish` rejects a caption that breaks these rules: fix the wording and run it again (nothing was posted).
+2. **Write the social title and caption** in Vietnamese, following SKILL.md section 10 step 5 (template, platform-safe wording):
+   - title: `Giao dịch có thật trên Solana: <buy> SOL → +<pnl> SOL với $<TICKER>` (90 characters at most);
+   - caption file: the Vietnamese template from SKILL.md, filled with this trade (example `assets/social_caption_example.txt`);
+   - frame it as a real on-chain trade that NEXORA only reads and replays (NEXORA does not trade); no hype or get-rich-quick words (English or Vietnamese); **no Telegram/bot link in the social caption**; keep the disclaimer "không phải lời khuyên đầu tư"; exactly the 5 hashtags. `publish` rejects a caption that breaks these rules: fix the wording and run it again (nothing was posted).
 3. **Post:** `python3 nexora_worker.py publish --video-url <raw mp4> --caption-file <caption.txt> --title "<title>" --id <date-ticker-pnlsol>`. It posts TikTok and Instagram Reels through Buffer and YouTube Shorts through the Make webhook, waits for each, and prints the three links. Run it **once**. If it fails, do not re-run it blindly: check which platforms already have a post (the output lists them) so nothing is posted twice.
 
 ## 5. Report to the owner

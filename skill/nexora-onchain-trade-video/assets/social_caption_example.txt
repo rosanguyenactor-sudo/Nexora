@@ -1,8 +1,8 @@
-AI trading bot on Solana: 4.02 SOL → +53.65 SOL realized PnL on $BEAT 📈
-Entry MC ~$25K → exit MC ~$641K · held 1h27m · 100% on-chain, verifiable on Solscan.
+Giao dịch có thật trên Solana, đọc lại từ on-chain: 4.02 SOL → +53.65 SOL với $BEAT.
+Entry MC ~$25K → exit MC ~$641K · giữ 1h27m · kiểm chứng trên Solscan.
 
-🤖 Nexora AI bot: t.me/mrpumpsolana
+NEXORA AI chỉ đọc và phát lại dữ liệu on-chain, không tự giao dịch.
 
-Not financial advice. Past results do not guarantee future results. Crypto is high risk.
+Chỉ để tìm hiểu, không phải lời khuyên đầu tư. Hiệu suất quá khứ không bảo đảm tương lai. Crypto rủi ro cao.
 
-#solana #memecoin #crypto #aitrading #nexoraai
+#solana #memecoin #onchain #crypto #nexoraai

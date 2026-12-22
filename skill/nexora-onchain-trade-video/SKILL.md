@@ -222,22 +222,26 @@ node render_pnl.mjs --logo assets/token_<x>.png --symbol <X> --out pnl.png
    - In a chat session with the Buffer connector you can post the same way with `upload_asset` + `create_post`. Do not post twice.
 3. **Do not rely on the old Make scenario 7415012 (GitHub push → Buffer).** Its GraphQL request misses `needsApproval` and uses a fragment type that does not exist, so it never created a post. Two of its channel IDs are not in the organization.
 4. **PnL and caption:** send them only to the user's task bot on Telegram, @Nexora222_bot (`nexora_worker.py report-photo` / `report-text`, which can only reach the owner's chat). **Never post to the channel**: the user posts there themselves.
-5. **Social caption (TikTok, Instagram, YouTube): English, short, SEO-friendly, platform-safe.** `nexora_worker.py publish` checks it and refuses to post if a rule fails.
-   - **Title** (TikTok title; YouTube adds ` #Shorts`), 90 characters at most, keywords first:
-     `AI Trading Bot on Solana: <buy> SOL → +<pnl> SOL on $<TICKER> Memecoin`
+5. **Social caption (TikTok, Instagram, YouTube): Vietnamese, short, platform-safe.** `nexora_worker.py publish` checks it and refuses to post if a rule fails.
+   - **Title** (TikTok title; YouTube adds ` #Shorts`), 90 characters at most:
+     `Giao dịch có thật trên Solana: <buy> SOL → +<pnl> SOL với $<TICKER>`
    - **Caption** (same text on all three; example `assets/social_caption_example.txt`):
      ```
-     AI trading bot on Solana: <buy> SOL → +<pnl> SOL realized PnL on $<TICKER> 📈
-     Entry MC ~$<buy MC> → exit MC ~$<sell MC> · held <hold> · 100% on-chain, verifiable on Solscan.
+     Giao dịch có thật trên Solana, đọc lại từ on-chain: <buy> SOL → +<pnl> SOL với $<TICKER>.
+     Entry MC ~$<buy MC> → exit MC ~$<sell MC> · giữ <hold> · kiểm chứng trên Solscan.
 
-     🤖 Nexora AI bot: t.me/mrpumpsolana
+     NEXORA AI chỉ đọc và phát lại dữ liệu on-chain, không tự giao dịch.
 
-     Not financial advice. Past results do not guarantee future results. Crypto is high risk.
+     Chỉ để tìm hiểu, không phải lời khuyên đầu tư. Hiệu suất quá khứ không bảo đảm tương lai. Crypto rủi ro cao.
 
-     #solana #memecoin #crypto #aitrading #nexoraai
+     #solana #memecoin #onchain #crypto #nexoraai
      ```
-   - SEO: the first line carries the search keywords (AI trading bot, Solana, memecoin, $TICKER) and the result. Use exactly these 5 hashtags (Instagram allows 5; YouTube gets `#Shorts` added).
-   - Platform-safe wording: state facts only (amounts, MC, hold time, "realized PnL"). Never write get-rich-quick, scam or spam bait such as "get rich", "easy/free money", "passive income", "guaranteed", "risk-free", "100x" / "x14", "moon", "pump", "gamble", "giveaway", "airdrop", "DM to buy", "buy the bot". The bot line stays neutral ("Nexora AI bot: t.me/mrpumpsolana"). Always keep the disclaimer.
+   - Use exactly these 5 hashtags (Instagram allows 5; YouTube gets `#Shorts` added).
+   - **Platform-safe wording — changed 2026-12-22 after TikTok removed videos and warned the account for repeat violations:**
+     - State facts only (SOL amounts, market cap, hold time). Frame it as a real on-chain trade that NEXORA only **reads and replays** — never call NEXORA an "AI trading bot" and never say it "realized PnL" (NEXORA does not trade; the trade is some wallet's own on-chain activity).
+     - **No Telegram/bot link in the social caption** (off-platform promotion is a top removal cause). The bot link belongs only in the Telegram caption sent to the owner (section 8).
+     - Never write get-rich-quick / scam / spam bait, in English or Vietnamese: "get rich", "x10/x100", "moon", "pump", "guaranteed"/"bao lãi"/"chắc thắng", "risk-free"/"không rủi ro", "signal group"/"nhóm tín hiệu", "DM to buy"/"mua bot". Always keep the disclaimer "không phải lời khuyên đầu tư".
+     - `publish` enforces: caption is Vietnamese, has the disclaimer, no `t.me/` link, at most 5 hashtags, 600 characters or less.
 
 ## 11. Telegram /wallet job (automation)
 | Piece | Where |
