@@ -5,7 +5,7 @@
 //
 // Prints JSON: token, mint, summary and `trades`, ready to paste into data.js.
 // In `trades`, solBefore/solAfter are the TRADE balance: the wallet's SOL before the first trade, then
-// moved only by each trade's own SOL change. walletSolBefore/walletSolAfter are the raw on-chain balances.
+// moved only by each trade's own SOL change. walletSolBefore/walletSolAfter are the raw on-chain balances (native + wSOL).
 // Exits 1 with { error } when the trades cannot be verified, the position is open or the result is a loss.
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
@@ -70,12 +70,16 @@ for (const sig of sigs) { // each signature once, so no trade is counted twice
   const keys = tx.transaction.message.accountKeys.map(k => k.pubkey ?? k), w = keys.indexOf(wallet), m = tx.meta
   const held = (list, mt) => (list ?? []).filter(b => b.owner === wallet && b.mint === mt).reduce((s, b) => s + Number(b.uiTokenAmount.uiAmountString ?? 0), 0)
   const native = w < 0 ? 0 : (m.postBalances[w] - m.preBalances[w]) / 1e9
-  const wsol = held(m.postTokenBalances, WSOL) - held(m.preTokenBalances, WSOL)
+  // SOL in the wallet's own wSOL accounts, read from their lamports: the token balance misses SOL that was sent
+  // there but not synced yet (syncNative), so a buy paid from it would look free.
+  const own = new Set([...(m.preTokenBalances ?? []), ...(m.postTokenBalances ?? [])].filter(b => b.owner === wallet && b.mint === WSOL).map(b => b.accountIndex))
+  const wrapped = bal => [...own].reduce((s, i) => s + bal[i], 0) / 1e9
+  const wsol = wrapped(m.postBalances) - wrapped(m.preBalances)
   const dTok = held(m.postTokenBalances, mint) - held(m.preTokenBalances, mint), dSol = native + wsol
   if (Math.abs(dTok) < 1e-9) continue // opening or closing the token account, nothing traded
   const side = dTok > 0 && dSol < 0 ? 'buy' : dTok < 0 && dSol > 0 ? 'sell' : null
   if (!side) fail(`token ${dTok > 0 ? 'received' : 'sent'} without a SOL swap in ${sig}: tokens moved by transfer, PnL cannot be verified`)
-  rows.push({ side, time: tx.blockTime, sig, sol: dSol, tokenAfter: held(m.postTokenBalances, mint), walletSolBefore: w < 0 ? null : m.preBalances[w] / 1e9, walletSolAfter: w < 0 ? null : m.postBalances[w] / 1e9 })
+  rows.push({ side, time: tx.blockTime, sig, sol: dSol, tokenAfter: held(m.postTokenBalances, mint), walletSolBefore: w < 0 ? null : m.preBalances[w] / 1e9 + wrapped(m.preBalances), walletSolAfter: w < 0 ? null : m.postBalances[w] / 1e9 + wrapped(m.postBalances) })
 }
 rows.sort((a, b) => a.time - b.time)
 if (!rows.length) fail('wallet has no trades of this token')
