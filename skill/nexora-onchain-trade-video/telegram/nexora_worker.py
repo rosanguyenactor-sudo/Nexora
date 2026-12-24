@@ -177,6 +177,32 @@ def wait_sent(ids, checks=2, pause=150):
     return posts
 
 
+CHECK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'CHECK_BUFFER')
+
+
+def check_buffer():
+    """One read-only request: which Buffer account the stored key opens, and whether it has our two channels."""
+    code, res = post_json(BUFFER, {'query': '{ account { email organizations { id channels { id } } } }'})
+    acc = (res.get('data') or {}).get('account') if isinstance(res, dict) else None
+    if code != 200 or not acc:
+        return False, f'HTTP {code}: {json.dumps(res, ensure_ascii=False)[:300]}'
+    ids = {c['id'] for o in acc.get('organizations') or [] for c in o.get('channels') or []}
+    ok = {TIKTOK, INSTAGRAM} <= ids
+    return ok, f'tài khoản {acc["email"]}, ' + ('có đủ kênh TikTok và Instagram' if ok else 'KHÔNG thấy đủ kênh TikTok và Instagram')
+
+
+def requested_check():
+    """Run the check once when CHECK_BUFFER in the repo holds an expiry time (unix seconds) still ahead."""
+    try:
+        with open(CHECK_FILE) as f:
+            if time.time() > float(f.read()):
+                return
+        ok, detail = check_buffer()
+        api('report_text', text=('✅ Khóa Buffer mới đã đúng: ' if ok else '⚠️ Khóa Buffer chưa đúng: ') + detail, parse_mode='')
+    except (SystemExit, Exception):
+        pass   # never stop a job because of the check
+
+
 def attempt(fn, *args):
     """Run one Buffer step; a failure on one platform must not stop the others."""
     try:
@@ -264,6 +290,7 @@ def main():
     a = ap.parse_args()
 
     if a.cmd == 'claim':
+        requested_check()
         print(json.dumps(api('claim').get('job'), ensure_ascii=False))
     elif a.cmd == 'update':
         print(json.dumps(api('update', key=a.key, status=a.status, result=a.result)))
