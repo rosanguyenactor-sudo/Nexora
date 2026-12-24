@@ -118,7 +118,6 @@ CREATE = ('mutation($input: CreatePostInput!){ createPost(input:$input){ __typen
           '... on PostActionSuccess { post { id status } } ... on InvalidInputError { message } '
           '... on UnexpectedError { message } ... on UnauthorizedError { message } ... on LimitReachedError { message } '
           '... on RestProxyError { message } ... on NotFoundError { message } } }')
-GET = 'query($id: PostId!){ post(input:{id:$id}){ id status externalLink error{ message } } }'
 DELETE = 'mutation($id: PostId!){ deletePost(input:{id:$id}){ __typename } }'
 
 
@@ -134,15 +133,30 @@ def buffer_post(channel, text, video_url, metadata, draft):
     return res['post']
 
 
-def wait_sent(post_id, checks=3, pause=100):
-    """Buffer allows 2000 API requests per 30 days, so ask rarely: at most `checks` requests, one per `pause` s."""
-    p = {'id': post_id, 'status': 'unknown'}
+def wait_sent(ids, checks=2, pause=150):
+    """Status of all posts, read together in ONE request per check.
+
+    Buffer allows 2000 API requests per 30 days, and posts usually go out within 2 minutes, so a video costs
+    2 requests to post plus 1 or 2 to check. Returns {platform: post}; status 'unknown' when it cannot be read.
+    """
+    if not ids:
+        return {}
+    names = list(ids)
+    query = ('query(' + ', '.join(f'${n}: PostId!' for n in names) + '){ '
+             + ' '.join(f'{n}: post(input:{{id:${n}}}){{ id status externalLink error{{ message }} }}' for n in names)
+             + ' }')
+    posts = {n: {'id': ids[n], 'status': 'unknown'} for n in names}
     for _ in range(checks):
         time.sleep(pause)
-        p = gql(GET, {'id': post_id})['post']
-        if p['status'] in ('sent', 'error'):
+        res = attempt(gql, query, ids)
+        if res.get('status') == 'failed':
+            for n in names:
+                posts[n]['error'] = res['error']
             break
-    return p
+        posts = {n: res.get(n) or posts[n] for n in names}
+        if all(q['status'] in ('sent', 'error') for q in posts.values()):
+            break
+    return posts
 
 
 def attempt(fn, *args):
@@ -185,6 +199,7 @@ def publish(a):
         'instagram': attempt(buffer_post, INSTAGRAM, caption, a.video_url,
                              {'instagram': {'type': 'reel', 'shouldShareToFeed': True}}, a.draft),
     }
+    sent = {} if a.draft else wait_sent({n: p['id'] for n, p in posts.items() if p.get('id')})
     for name, p in posts.items():
         if not p.get('id'):   # refused at creation: nothing was posted on this platform
             out[name] = {'status': p['status'], 'error': p['error']['message']}
@@ -193,10 +208,9 @@ def publish(a):
             out[name] = {'id': p['id'], 'status': 'failed' if d.get('error') else p['status'] + ' (draft deleted)',
                          'error': (d.get('error') or {}).get('message')}
         else:
-            s = attempt(wait_sent, p['id'])
             # The post exists in Buffer even when its status cannot be read: never create it again.
-            status = s['status'] if s.get('id') else 'unknown'
-            out[name] = {'id': p['id'], 'status': status, 'link': s.get('externalLink'),
+            s = sent[name]
+            out[name] = {'id': p['id'], 'status': s['status'], 'link': s.get('externalLink'),
                          'error': (s.get('error') or {}).get('message')}
     if not a.draft:
         yt_title = title if title.endswith('#Shorts') else f'{title} #Shorts'
