@@ -30,8 +30,8 @@ import argparse, json, os, re, subprocess, sys, time
 
 RAW_PREFIX = 'https://raw.githubusercontent.com/rosanguyenactor-sudo/'
 BUFFER = 'https://api.buffer.com'
-TIKTOK = '6ae71290e29c69a17125bdd6'      # nexora.aisol
-INSTAGRAM = '6b1d2d295ead0a865da7acd5'   # pumpmeme.crypto
+TIKTOK = '6b2ceda001be4a856cdb5cb0'      # nexora.aisol
+INSTAGRAM = '6b2cefee01be4a856cdb888b'   # pumpmeme.crypto
 HASHTAGS = ['solana', 'memecoin', 'onchain', 'crypto', 'nexoraai']
 
 # Social caption rules (SKILL.md section 10): Vietnamese, short, platform-safe.
