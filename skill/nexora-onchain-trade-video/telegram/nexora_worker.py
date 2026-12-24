@@ -32,6 +32,7 @@ RAW_PREFIX = 'https://raw.githubusercontent.com/rosanguyenactor-sudo/'
 BUFFER = 'https://api.buffer.com'
 TIKTOK = '6b2ceda001be4a856cdb5cb0'      # nexora.aisol
 INSTAGRAM = '6b2cefee01be4a856cdb888b'   # pumpmeme.crypto
+ACCOUNT = '6ae7cf9ac8075d5fff2a8426'     # Buffer account that holds these two channels
 HASHTAGS = ['solana', 'memecoin', 'onchain', 'crypto', 'nexoraai']
 
 # Social caption = surprise hook + the trade's facts in one line + 5 hashtags (owner's formula, 2026-12-24).
@@ -181,14 +182,12 @@ CHECK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'CHECK_BUF
 
 
 def check_buffer():
-    """One read-only request: which Buffer account the stored key opens, and whether it has our two channels."""
-    code, res = post_json(BUFFER, {'query': '{ account { email organizations { id channels { id } } } }'})
+    """One read-only request: does the stored key open the Buffer account that holds TIKTOK and INSTAGRAM?"""
+    code, res = post_json(BUFFER, {'query': '{ account { id email } }'})
     acc = (res.get('data') or {}).get('account') if isinstance(res, dict) else None
     if code != 200 or not acc:
         return False, f'HTTP {code}: {json.dumps(res, ensure_ascii=False)[:300]}'
-    ids = {c['id'] for o in acc.get('organizations') or [] for c in o.get('channels') or []}
-    ok = {TIKTOK, INSTAGRAM} <= ids
-    return ok, f'tài khoản {acc["email"]}, ' + ('có đủ kênh TikTok và Instagram' if ok else 'KHÔNG thấy đủ kênh TikTok và Instagram')
+    return acc['id'] == ACCOUNT, f'đang dùng tài khoản {acc["email"]}'
 
 
 def requested_check():
