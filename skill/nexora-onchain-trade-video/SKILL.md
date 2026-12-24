@@ -224,7 +224,7 @@ node render_pnl.mjs --logo assets/token_<x>.png --symbol <X> --out pnl.png
 4. **PnL and caption:** send them only to the user's task bot on Telegram, @Nexora222_bot (`nexora_worker.py report-photo` / `report-text`, which can only reach the owner's chat). **Never post to the channel**: the user posts there themselves.
 5. **Social caption (TikTok, Instagram, YouTube): surprise hook + facts in one line + 5 hashtags** (owner's formula, 2026-12-24).
    - Make it with `python3 telegram/nexora_worker.py make-caption caption.txt --buy <TOTAL BUY> --sell <TOTAL SELL> --hold <hold, e.g. 2h14m> --ticker <TICKER>`. It picks one of the hooks in `HOOKS`, writes the caption file and prints the title (same line, 90 characters at most; YouTube adds ` #Shorts`). Use both unchanged.
-   - Example (`assets/social_caption_example.txt`): `Giao dịch có thật trên Solana: 4.02 SOL → +53.65 SOL với $BEAT` + the 5 hashtags.
+   - Example (`assets/social_caption_example.txt`): `WHOA! 🤯 3.81 SOL thành 30.96 SOL sau 2h14m: ví này làm gì với $JUNE?` + the 5 hashtags.
    - **Limits kept because TikTok removed videos and warned the account on 2026-12-22** (`publish` enforces them):
      - Every caption says "ví này" (this wallet). NEXORA only reads and replays the trade: never say or imply that NEXORA made it.
      - No Telegram/bot link and no get-rich-quick / scam / spam bait ("x10", "moon", "pump", "bao lãi", "không rủi ro", "mua bot").

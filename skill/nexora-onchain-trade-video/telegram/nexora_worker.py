@@ -40,7 +40,7 @@ HOOKS = ['WOW', 'OMG', 'NO WAY', 'WAIT, WHAT', 'WHOA', 'HOLY MOLY', 'INSANE', 'C
          'HOLD UP', 'PLOT TWIST', 'TRỜI ƠI', 'GÌ VẬY TRỜI', 'KHÔNG THỂ TIN NỔI', 'SỐC', 'ĐỨNG HÌNH', 'KHOAN ĐÃ']
 # "ví này" (this wallet) stays in every line: the trade belongs to a wallet, NEXORA does not trade.
 LINES = ['{h}! 😱 Ví này vào {buy} SOL, ra {sell} SOL sau {hold} với ${t}',
-         '{h}! 🤯 {buy} SOL thành {sell} SOL sau {hold}: ví này đã làm gì với ${t}?',
+         '{h}! 🤯 {buy} SOL thành {sell} SOL sau {hold}: ví này làm gì với ${t}?',
          '{h}! 👀 Ví này mua ${t} hết {buy} SOL, bán được {sell} SOL sau {hold}']
 
 
@@ -48,6 +48,8 @@ def make_caption(buy, sell, hold, ticker):
     ticker = ticker.lstrip('$')
     n = int(hashlib.sha256(f'{ticker}{buy}{sell}{hold}'.encode()).hexdigest(), 16)
     line = LINES[n // len(HOOKS) % len(LINES)].format(h=HOOKS[n % len(HOOKS)], buy=buy, sell=sell, hold=hold, t=ticker)
+    if len(line) > 90:   # very long ticker: use a short hook and the shortest line
+        line = f'WOW! 😱 Ví này vào {buy} SOL, ra {sell} SOL với ${ticker}'[:90]
     return line, line + '\n\n' + ' '.join('#' + h for h in HASHTAGS)
 
 # Social caption rules (SKILL.md section 10): Vietnamese, short, platform-safe.
