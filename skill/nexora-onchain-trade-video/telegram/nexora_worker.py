@@ -26,13 +26,29 @@ at most 5 hashtags) and refuses to post if one fails.
 `publish --draft` creates Buffer drafts (nothing goes public), checks they were accepted, deletes them
 and skips YouTube. Use it to test the pipeline.
 """
-import argparse, json, os, re, subprocess, sys, time
+import argparse, hashlib, json, os, re, subprocess, sys, time
 
 RAW_PREFIX = 'https://raw.githubusercontent.com/rosanguyenactor-sudo/'
 BUFFER = 'https://api.buffer.com'
 TIKTOK = '6b2ceda001be4a856cdb5cb0'      # nexora.aisol
 INSTAGRAM = '6b2cefee01be4a856cdb888b'   # pumpmeme.crypto
 HASHTAGS = ['solana', 'memecoin', 'onchain', 'crypto', 'nexoraai']
+
+# Social caption = surprise hook + the trade's facts in one line + 5 hashtags (owner's formula, 2026-12-24).
+# "W*F" is on the owner's list too, but is left out here: TikTok warned the account on 2026-12-22.
+HOOKS = ['WOW', 'OMG', 'NO WAY', 'WAIT, WHAT', 'WHOA', 'HOLY MOLY', 'INSANE', 'CRAZY', 'UNREAL', 'MIND-BLOWN', 'BRUH',
+         'HOLD UP', 'PLOT TWIST', 'TRỜI ƠI', 'GÌ VẬY TRỜI', 'KHÔNG THỂ TIN NỔI', 'SỐC', 'ĐỨNG HÌNH', 'KHOAN ĐÃ']
+# "ví này" (this wallet) stays in every line: the trade belongs to a wallet, NEXORA does not trade.
+LINES = ['{h}! 😱 Ví này vào {buy} SOL, ra {sell} SOL sau {hold} với ${t}',
+         '{h}! 🤯 {buy} SOL thành {sell} SOL sau {hold}: ví này đã làm gì với ${t}?',
+         '{h}! 👀 Ví này mua ${t} hết {buy} SOL, bán được {sell} SOL sau {hold}']
+
+
+def make_caption(buy, sell, hold, ticker):
+    ticker = ticker.lstrip('$')
+    n = int(hashlib.sha256(f'{ticker}{buy}{sell}{hold}'.encode()).hexdigest(), 16)
+    line = LINES[n // len(HOOKS) % len(LINES)].format(h=HOOKS[n % len(HOOKS)], buy=buy, sell=sell, hold=hold, t=ticker)
+    return line, line + '\n\n' + ' '.join('#' + h for h in HASHTAGS)
 
 # Social caption rules (SKILL.md section 10): Vietnamese, short, platform-safe.
 # Phrases that TikTok / Instagram / YouTube treat as get-rich-quick, scam or spam bait.
@@ -63,13 +79,13 @@ def check_social(title, caption):
         problems.append('social caption must not link to a Telegram bot (off-platform promotion)')
     if len(title) > 90:
         problems.append(f'title is {len(title)} characters; keep it at 90 or less')
-    if 'không phải lời khuyên đầu tư' not in caption.lower():
-        problems.append('caption needs the disclaimer "không phải lời khuyên đầu tư"')
+    if 'ví này' not in caption.lower():
+        problems.append('caption must say the trade is a wallet\'s ("ví này"): NEXORA does not trade')
     tags = re.findall(r'(?<!\w)#\w+', caption)
-    if len(tags) > 5:
-        problems.append(f'caption has {len(tags)} hashtags; Instagram allows 5')
-    if len(caption) > 600:
-        problems.append(f'caption is {len(caption)} characters; keep it short (600 or less)')
+    if len(tags) != 5:
+        problems.append(f'caption has {len(tags)} hashtags; use exactly 5')
+    if len(caption) > 250:
+        problems.append(f'caption is {len(caption)} characters; keep it to the hook line + hashtags (250 or less)')
     if problems:
         raise SystemExit('social caption rejected:\n- ' + '\n- '.join(problems))
 
@@ -236,6 +252,9 @@ def main():
     u = sub.add_parser('update'); u.add_argument('key'); u.add_argument('status', choices=['processing', 'done', 'error']); u.add_argument('result')
     t = sub.add_parser('report-text'); t.add_argument('file')
     sub.add_parser('check-push')
+    c = sub.add_parser('make-caption'); c.add_argument('caption_file')
+    for k in ('--buy', '--sell', '--hold', '--ticker'):
+        c.add_argument(k, required=True)
     ph = sub.add_parser('report-photo'); ph.add_argument('photo_url'); ph.add_argument('caption_file')
     p = sub.add_parser('publish')
     p.add_argument('--video-url', required=True); p.add_argument('--caption-file', required=True)
@@ -257,6 +276,12 @@ def main():
         if len(cap) > 1024:
             raise SystemExit(f'caption is {len(cap)} characters; Telegram allows 1024')
         print(json.dumps(api('report_photo', photo_url=a.photo_url, caption=cap, parse_mode=html_mode(cap))))
+    elif a.cmd == 'make-caption':
+        title, caption = make_caption(a.buy, a.sell, a.hold, a.ticker)
+        check_social(title, caption)
+        with open(a.caption_file, 'w', encoding='utf-8') as f:
+            f.write(caption + '\n')
+        print(json.dumps({'title': title, 'caption': caption}, ensure_ascii=False, indent=1))
     elif a.cmd == 'check-push':
         check_push(a)
     elif a.cmd == 'publish':

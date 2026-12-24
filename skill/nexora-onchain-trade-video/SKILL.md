@@ -222,26 +222,14 @@ node render_pnl.mjs --logo assets/token_<x>.png --symbol <X> --out pnl.png
    - In a chat session with the Buffer connector you can post the same way with `upload_asset` + `create_post`. Do not post twice.
 3. **Do not rely on the old Make scenario 7415012 (GitHub push → Buffer).** Its GraphQL request misses `needsApproval` and uses a fragment type that does not exist, so it never created a post. It was switched off on 2026-12-24. Two of its channel IDs are not in the organization.
 4. **PnL and caption:** send them only to the user's task bot on Telegram, @Nexora222_bot (`nexora_worker.py report-photo` / `report-text`, which can only reach the owner's chat). **Never post to the channel**: the user posts there themselves.
-5. **Social caption (TikTok, Instagram, YouTube): Vietnamese, short, platform-safe.** `nexora_worker.py publish` checks it and refuses to post if a rule fails.
-   - **Title** (TikTok title; YouTube adds ` #Shorts`), 90 characters at most:
-     `Giao dịch có thật trên Solana: <buy> SOL → +<pnl> SOL với $<TICKER>`
-   - **Caption** (same text on all three; example `assets/social_caption_example.txt`):
-     ```
-     Giao dịch có thật trên Solana, đọc lại từ on-chain: <buy> SOL → +<pnl> SOL với $<TICKER>.
-     Entry MC ~$<buy MC> → exit MC ~$<sell MC> · giữ <hold> · kiểm chứng trên Solscan.
-
-     NEXORA AI chỉ đọc và phát lại dữ liệu on-chain, không tự giao dịch.
-
-     Chỉ để tìm hiểu, không phải lời khuyên đầu tư. Hiệu suất quá khứ không bảo đảm tương lai. Crypto rủi ro cao.
-
-     #solana #memecoin #onchain #crypto #nexoraai
-     ```
-   - Use exactly these 5 hashtags (Instagram allows 5; YouTube gets `#Shorts` added).
-   - **Platform-safe wording — changed 2026-12-22 after TikTok removed videos and warned the account for repeat violations:**
-     - State facts only (SOL amounts, market cap, hold time). Frame it as a real on-chain trade that NEXORA only **reads and replays** — never call NEXORA an "AI trading bot" and never say it "realized PnL" (NEXORA does not trade; the trade is some wallet's own on-chain activity).
-     - **No Telegram/bot link in the social caption** (off-platform promotion is a top removal cause). The bot link belongs only in the Telegram caption sent to the owner (section 8).
-     - Never write get-rich-quick / scam / spam bait, in English or Vietnamese: "get rich", "x10/x100", "moon", "pump", "guaranteed"/"bao lãi"/"chắc thắng", "risk-free"/"không rủi ro", "signal group"/"nhóm tín hiệu", "DM to buy"/"mua bot". Always keep the disclaimer "không phải lời khuyên đầu tư".
-     - `publish` enforces: caption is Vietnamese, has the disclaimer, no `t.me/` link, at most 5 hashtags, 600 characters or less.
+5. **Social caption (TikTok, Instagram, YouTube): surprise hook + facts in one line + 5 hashtags** (owner's formula, 2026-12-24).
+   - Make it with `python3 telegram/nexora_worker.py make-caption caption.txt --buy <TOTAL BUY> --sell <TOTAL SELL> --hold <hold, e.g. 2h14m> --ticker <TICKER>`. It picks one of the hooks in `HOOKS`, writes the caption file and prints the title (same line, 90 characters at most; YouTube adds ` #Shorts`). Use both unchanged.
+   - Example (`assets/social_caption_example.txt`): `Giao dịch có thật trên Solana: 4.02 SOL → +53.65 SOL với $BEAT` + the 5 hashtags.
+   - **Limits kept because TikTok removed videos and warned the account on 2026-12-22** (`publish` enforces them):
+     - Every caption says "ví này" (this wallet). NEXORA only reads and replays the trade: never say or imply that NEXORA made it.
+     - No Telegram/bot link and no get-rich-quick / scam / spam bait ("x10", "moon", "pump", "bao lãi", "không rủi ro", "mua bot").
+     - Exactly 5 hashtags, 250 characters or less, Vietnamese facts line.
+   - The video's last card keeps "Not financial advice": never remove it, because the caption no longer carries a disclaimer.
 
 ## 11. Telegram /wallet job (automation)
 | Piece | Where |
