@@ -134,13 +134,23 @@ def buffer_post(channel, text, video_url, metadata, draft):
     return res['post']
 
 
-def wait_sent(post_id, timeout=900):
-    t0 = time.time()
-    while True:
+def wait_sent(post_id, checks=5, pause=60):
+    """Buffer allows 2000 API requests per 30 days, so ask rarely: at most `checks` requests, one per `pause` s."""
+    p = {'id': post_id, 'status': 'unknown'}
+    for _ in range(checks):
+        time.sleep(pause)
         p = gql(GET, {'id': post_id})['post']
-        if p['status'] in ('sent', 'error') or time.time() - t0 > timeout:
-            return p
-        time.sleep(20)
+        if p['status'] in ('sent', 'error'):
+            break
+    return p
+
+
+def attempt(fn, *args):
+    """Run one Buffer step; a failure on one platform must not stop the others."""
+    try:
+        return fn(*args)
+    except (SystemExit, Exception) as e:
+        return {'status': 'failed', 'error': {'message': str(e)[:400]}}
 
 
 MEDIA_BRANCH = 'claude/nexora-media-skill'
@@ -170,18 +180,23 @@ def publish(a):
     check_social(title, caption)
     out = {}
     posts = {
-        'tiktok': buffer_post(TIKTOK, caption, a.video_url,
-                              {'tiktok': {'title': title[:90], 'isAiGenerated': True}}, a.draft),
-        'instagram': buffer_post(INSTAGRAM, caption, a.video_url,
-                                 {'instagram': {'type': 'reel', 'shouldShareToFeed': True}}, a.draft),
+        'tiktok': attempt(buffer_post, TIKTOK, caption, a.video_url,
+                          {'tiktok': {'title': title[:90], 'isAiGenerated': True}}, a.draft),
+        'instagram': attempt(buffer_post, INSTAGRAM, caption, a.video_url,
+                             {'instagram': {'type': 'reel', 'shouldShareToFeed': True}}, a.draft),
     }
     for name, p in posts.items():
-        if a.draft:
-            gql(DELETE, {'id': p['id']})
-            out[name] = {'id': p['id'], 'status': p['status'] + ' (draft deleted)'}
+        if not p.get('id'):   # refused at creation: nothing was posted on this platform
+            out[name] = {'status': p['status'], 'error': p['error']['message']}
+        elif a.draft:
+            d = attempt(gql, DELETE, {'id': p['id']})
+            out[name] = {'id': p['id'], 'status': 'failed' if d.get('error') else p['status'] + ' (draft deleted)',
+                         'error': (d.get('error') or {}).get('message')}
         else:
-            s = wait_sent(p['id'])
-            out[name] = {'id': s['id'], 'status': s['status'], 'link': s.get('externalLink'),
+            s = attempt(wait_sent, p['id'])
+            # The post exists in Buffer even when its status cannot be read: never create it again.
+            status = s['status'] if s.get('id') else 'unknown'
+            out[name] = {'id': p['id'], 'status': status, 'link': s.get('externalLink'),
                          'error': (s.get('error') or {}).get('message')}
     if not a.draft:
         yt_title = title if title.endswith('#Shorts') else f'{title} #Shorts'
@@ -194,8 +209,8 @@ def publish(a):
         out['youtube'] = {'url': (res.get('youtube') or {}).get('url'), 'http': code,
                           **({} if (res.get('youtube') or {}).get('url') else {'response': res})}
     print(json.dumps(out, ensure_ascii=False, indent=1))
-    failed = [k for k, v in out.items() if (v.get('status') not in ('sent',) and k != 'youtube' and not a.draft)
-              or (k == 'youtube' and not v.get('url'))]
+    failed = [k for k, v in out.items() if (k == 'youtube' and not v.get('url'))
+              or (k != 'youtube' and (v['status'] == 'failed' if a.draft else v['status'] != 'sent'))]
     if failed:
         raise SystemExit(f'not published on: {", ".join(failed)}')
 
