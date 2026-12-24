@@ -134,7 +134,7 @@ def buffer_post(channel, text, video_url, metadata, draft):
     return res['post']
 
 
-def wait_sent(post_id, checks=5, pause=60):
+def wait_sent(post_id, checks=3, pause=100):
     """Buffer allows 2000 API requests per 30 days, so ask rarely: at most `checks` requests, one per `pause` s."""
     p = {'id': post_id, 'status': 'unknown'}
     for _ in range(checks):

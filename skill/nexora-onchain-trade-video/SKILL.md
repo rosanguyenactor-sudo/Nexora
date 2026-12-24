@@ -216,7 +216,7 @@ node render_pnl.mjs --logo assets/token_<x>.png --symbol <X> --out pnl.png
 2. **Post with `telegram/nexora_worker.py publish --video-url <raw mp4> --caption-file <txt> --title <title>`.** No connector is needed.
    - **TikTok `nexora.aisol` and Instagram `pumpmeme.crypto`:** the script calls Buffer's GraphQL API at `https://api.buffer.com` (`createPost`, `mode: shareNow`, `needsApproval: false`, video by URL). TikTok gets a title and `isAiGenerated: true`; Instagram is a reel with `shouldShareToFeed: true`.
      - The Buffer API key is a network secret on the environment for `api.buffer.com`; the proxy injects it, so the script sends no Authorization header.
-     - The script checks each post once a minute, at most 5 times (Buffer allows 2000 API requests per 30 days), and prints `externalLink`.
+     - The script checks each post every 100 s, at most 3 times (8 requests per video at most; 6 videos a day stay under the Buffer limit of 2000 API requests per 30 days), and prints `externalLink`.
    - **YouTube Shorts:** it POSTs `{id, video_url, title (≤100 chars, ends with #Shorts), caption, hashtags[], visibility:"public", platforms:["youtube"]}` to the Make webhook of scenario `NEXORA | Webhook → YouTube Shorts`. That webhook accepts only `raw.githubusercontent.com/rosanguyenactor-sudo/Nexora/` URLs and returns `{"youtube":{"url":"https://www.youtube.com/shorts/<id>"}}`.
    - `--draft` creates Buffer drafts, checks them, deletes them and skips YouTube: use it to test.
    - In a chat session with the Buffer connector you can post the same way with `upload_asset` + `create_post`. Do not post twice.
