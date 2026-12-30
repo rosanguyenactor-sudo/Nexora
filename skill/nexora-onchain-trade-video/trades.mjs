@@ -6,7 +6,7 @@
 // Prints JSON: token, mint, summary and `trades`, ready to paste into data.js.
 // In `trades`, solBefore/solAfter are the TRADE balance: the wallet's SOL before the first trade, then
 // moved only by each trade's own SOL change. walletSolBefore/walletSolAfter are the raw on-chain balances (native + wSOL).
-// Exits 1 with { error } when the trades cannot be verified, the position is open or the result is a loss.
+// Exits 1 with { error } when the trades cannot be verified, the position is still open (more than a dust remainder), or the result is a loss.
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 
@@ -84,7 +84,10 @@ for (const sig of sigs) { // each signature once, so no trade is counted twice
 rows.sort((a, b) => a.time - b.time)
 if (!rows.length) fail('wallet has no trades of this token')
 if (rows[0].side !== 'buy') fail('first trade is a sell: the tokens came from somewhere else')
-if (rows.at(-1).tokenAfter > 1e-6) fail(`position still open: ${rows.at(-1).tokenAfter} ${token.symbol} held`)
+// A tiny leftover (<= 0.1% of the largest amount ever held) is dust from the final sell, not an open position.
+// PnL below counts only SOL from actual swaps, so ignoring the unsold dust never changes the reported figures.
+const peakToken = Math.max(...rows.map(r => r.tokenAfter)), dustLimit = Math.max(peakToken * 1e-3, 1e-6)
+if (rows.at(-1).tokenAfter > dustLimit) fail(`position still open: ${rows.at(-1).tokenAfter} ${token.symbol} held (dust limit ${dustLimit})`)
 
 let bal = rows[0].walletSolBefore
 const trades = rows.map(r => { const solBefore = bal; bal += r.sol; return { side: r.side, time: r.time, sig: r.sig, solBefore: +solBefore.toFixed(9), solAfter: +bal.toFixed(9), tokenAfter: r.tokenAfter, beatAfter: r.tokenAfter, walletSolBefore: r.walletSolBefore, walletSolAfter: r.walletSolAfter } })
